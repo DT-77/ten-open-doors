@@ -212,13 +212,13 @@ def write_reports(scans, data, practice, access, nokey):
             "is private. Otherwise the test stops, because a refusal would prove nothing.",
             "- **Changes by hand:** an open port, extra rights for the server, and a public bucket. "
             "Terraform only notices changes to parts that it manages. A whole new bucket made by hand stays unseen.",
-            "- **The alarm:** it got two made-up events. It rang for switching off the logs, and stayed quiet for a "
-            "harmless change. Sending the mail was not tried.", "",
+            "- **The alarms:** they got made-up events. The first rang for stopping the audit trail, and stayed quiet for a "
+            "harmless change. Then it was switched off, and the second reported that. Sending the mails was not tried.", "",
             "## Building and deleting", "",
             "Both versions were built and deleted on [Moto](https://github.com/getmoto/moto), "
             "a program that pretends to be AWS on your own computer.", ""]
     out += table(data["practice_rows"], practice)
-    out += ["- **Not counted as a change:** Moto forgets the descriptions of firewall rules.",
+    out += ["- **Not counted as a change:** Moto forgets the descriptions of firewall rules, and the rules for swapping servers.",
             "- **Not deleted in a real account:** logs that are still locked. They stay until their days are over.", "",
             "All three programs copy how AWS answers, but none of them is AWS. They don't prove that the servers, "
             "the certificate, the logs or remote login work in a real account.", ""]
@@ -302,13 +302,16 @@ def terraform(cloud, version, state, *words, fine=(0,)):
 
 
 def forgotten(change):
-    """The stand-ins forget two small texts that the real AWS keeps. Those are not changes."""
+    """The stand-ins forget a few small things that the real AWS keeps. Those are not changes."""
     before, after = change["change"]["before"], change["change"]["after"]
     if change["change"]["actions"] != ["update"]:
         return False
     different = {key for key in after if before.get(key) != after[key]}
     if change["type"].startswith("aws_vpc_security_group_"):
         return different == {"description"}
+    if change["type"] == "aws_autoscaling_group":
+        swapping = {"max_instance_lifetime", "instance_maintenance_policy"}
+        return different <= swapping | {"capacity_reservation_specification"} and not any(before[k] for k in swapping)
     if change["type"] == "aws_vpc_endpoint" and different == {"policy"}:
         old, new = json.loads(before["policy"]), json.loads(after["policy"])
         return old == {k: v for k, v in new.items() if k != "Version"}

@@ -230,12 +230,16 @@
    "server_makes_users"
   ],
   [
-   "Can the owner delete a log?",
+   "Can the owner delete the audit trail?",
    "log_deleted"
   ],
   [
-   "Does the alarm ring when someone switches off the logs?",
+   "Does the alarm ring when someone stops the audit trail?",
    "alarm"
+  ],
+  [
+   "Does the second alarm ring when someone switches off the first?",
+   "guard"
   ],
   [
    "Changes by hand that are noticed and undone",
@@ -294,7 +298,8 @@
  "still_possible": [
   "**Break in through the website and read invoices.** The web servers must be able to read them, so whoever controls a server can too. The trail shows it afterwards.",
   "**Smuggle data out in small pieces.** The servers can't reach the internet, but they can still look up names, and the road for remote login doesn't check which account is on the other side. Both are slow ways out.",
-  "**Take over the owner's account and stop new logs.** The old logs stay for 30 days, and a message goes out. A separate AWS account for the logs would be stronger.",
+  "**Take over the owner's account and stop new logs.** The old audit trail stays for 30 days, and a message goes out. The other logs are not locked. A separate AWS account for all logs would be stronger.",
+  "**Switch off both alarms within a few minutes.** Then no message goes out, because AWS needs some minutes to report a change. The audit trail still shows it.",
   "**Overload the website.** There are two servers and AWS stops the simplest attacks, but there is no web firewall."
  ]
 }

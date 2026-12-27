@@ -1,10 +1,6 @@
-data "aws_ssm_parameter" "linux" {
-  name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
-}
-
 resource "aws_launch_template" "web" {
   name          = "kelip-web"
-  image_id      = data.aws_ssm_parameter.linux.insecure_value
+  image_id      = "resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64" # always the newest
   instance_type = "t3.micro"
   ebs_optimized = true
   user_data     = filebase64("${path.module}/website/setup.sh")
@@ -38,6 +34,7 @@ resource "aws_launch_template" "web" {
 }
 
 # Two servers in two buildings. One that stops answering is replaced.
+# Every server also lives for one week at most. Its successor starts with the newest updates.
 resource "aws_autoscaling_group" "web" {
   name                      = "kelip-web"
   min_size                  = 2
@@ -47,6 +44,13 @@ resource "aws_autoscaling_group" "web" {
   target_group_arns         = [aws_lb_target_group.web.arn]
   health_check_type         = "ELB"
   health_check_grace_period = 300
+  max_instance_lifetime     = 7 * 24 * 60 * 60
+
+  # The new server must work before the old one goes.
+  instance_maintenance_policy {
+    min_healthy_percentage = 100
+    max_healthy_percentage = 150
+  }
 
   # The servers need these roads while they start, to install the website.
   depends_on = [

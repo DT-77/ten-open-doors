@@ -29,7 +29,9 @@ MISTAKES = [
     ("logging.tf", 'values = ["arn:aws:s3:::${local.invoices}/"]', 'values = ["arn:aws:s3:::other/"]', "opens an invoice"),
     ("logging.tf", '"COMPLIANCE"', '"GOVERNANCE"', "delete the audit trail"),
     ("alarms.tf", '"StopLogging", ', "", "most dangerous changes"),
-    ("alarms.tf", 'toset(["ap-southeast-1", "us-east-1"])', 'toset(["ap-southeast-1"])', "both regions"),
+    ("alarms.tf", '["ap-southeast-1", "us-east-1"]', '["ap-southeast-1"]', "both regions"),
+    ("alarms.tf", '"DisableRule", ', "", "watch each other"),
+    ("server.tf", "= 7 * 24 * 60 * 60", "= 90 * 24 * 60 * 60", "every week"),
     ("main.tf", "default     = false", "default     = true", "disappear"),
 ]
 
@@ -99,7 +101,7 @@ class Scans(unittest.TestCase):
         access, nokey = cloud.load("scans/access.json"), cloud.load("scans/nokey.json")
         self.assertEqual({k for k, v in access["before"].items() if v == "yes"},
                          {"stranger_reads", "server_reads", "server_saves", "server_deletes", "server_makes_users"})
-        self.assertEqual({k for k, v in access["after"].items() if v == "yes"}, {"server_reads", "server_saves", "alarm"})
+        self.assertEqual({k for k, v in access["after"].items() if v == "yes"}, {"server_reads", "server_saves", "alarm", "guard"})
         self.assertEqual(access["after"]["changes_noticed"], "3 of 3")
         self.assertEqual((set(nokey["before"].values()), set(nokey["after"].values())), ({"yes"}, {"no"}))
 

@@ -136,22 +136,43 @@ def delete_a_log(stack):
     return allowed(s3.delete_object, **log, VersionId=version, BypassGovernanceRetention=True)
 
 
-def ring(stack):
-    """Send a dangerous and a harmless event the way CloudTrail would. Only the first may ring."""
-    sqs, sns, events = stack.client("sqs"), stack.client("sns"), stack.client("events")
-    queue = sqs.create_queue(QueueName="listener")["QueueUrl"]
+def listen(stack, topic):
+    """Subscribe to one alarm. Returns a function that says which events it reported since the last time."""
+    sqs = stack.client("sqs")
+    queue = sqs.create_queue(QueueName=topic)["QueueUrl"]
     arn = sqs.get_queue_attributes(QueueUrl=queue, AttributeNames=["QueueArn"])["Attributes"]["QueueArn"]
     sqs.set_queue_attributes(QueueUrl=queue, Attributes={"Policy": rules(
         {"Effect": "Allow", "Principal": {"Service": "sns.amazonaws.com"}, "Action": "sqs:SendMessage", "Resource": arn})})
-    sns.subscribe(TopicArn=f"arn:aws:sns:ap-southeast-1:{cloud.ACCOUNT}:kelip-alarm", Protocol="sqs", Endpoint=arn)
-    for name in ("CreateBucket", "StopLogging"):
+    stack.client("sns").subscribe(TopicArn=f"arn:aws:sns:ap-southeast-1:{cloud.ACCOUNT}:{topic}", Protocol="sqs", Endpoint=arn)
+
+    def heard():
+        names = set()
+        for _ in range(3):
+            for m in sqs.receive_message(QueueUrl=queue, WaitTimeSeconds=2, MaxNumberOfMessages=10).get("Messages", []):
+                names.add(json.loads(json.loads(m["Body"])["Message"])["detail"]["eventName"])
+                sqs.delete_message(QueueUrl=queue, ReceiptHandle=m["ReceiptHandle"])
+        return names
+    return heard
+
+
+def ring(stack):
+    """Send events the way CloudTrail would: a harmless one, a dangerous one, and one about a silenced alarm."""
+    events = stack.client("events")
+    alarm, guard = listen(stack, "kelip-alarm"), listen(stack, "kelip-guard")
+
+    def happens(*names):
         events.put_events(Entries=[{"Source": "test", "DetailType": "AWS API Call via CloudTrail",
-                                    "Detail": json.dumps({"eventName": name})}])
-    heard = [m["Body"] for _ in range(3) for m in
-             sqs.receive_message(QueueUrl=queue, WaitTimeSeconds=3, MaxNumberOfMessages=10).get("Messages", [])]
-    if any("CreateBucket" in text for text in heard):
+                                    "Detail": json.dumps({"eventName": name})} for name in names])
+
+    happens("CreateBucket", "StopLogging")
+    first = alarm()
+    if "CreateBucket" in first:
         sys.exit("The alarm also rings for harmless things.")
-    return "yes" if any("StopLogging" in text for text in heard) else "no"
+    events.disable_rule(Name="kelip-alarm")
+    happens("DisableRule")
+    if alarm():
+        sys.exit("The alarm still rings after it was switched off, so this test proves nothing.")
+    return {"alarm": "yes" if first == {"StopLogging"} else "no", "guard": "yes" if guard() == {"DisableRule"} else "no"}
 
 
 def try_version(version):
@@ -160,7 +181,7 @@ def try_version(version):
         cloud.terraform(stack, version, state, "apply", "-auto-approve")
         result = {"changes_noticed": changes_by_hand(stack, version, state)}
         result["log_deleted"] = delete_a_log(stack) if version == "after" else "there is no log"
-        result["alarm"] = ring(stack) if version == "after" else "there is no alarm"
+        result.update(ring(stack) if version == "after" else dict.fromkeys(("alarm", "guard"), "there is no alarm"))
         owner, invoice = stack.client("s3"), {"Bucket": cloud.BUCKET, "Key": KEY}
         owner.put_object(**invoice, Body=b"Invoice 0001, made up")
 

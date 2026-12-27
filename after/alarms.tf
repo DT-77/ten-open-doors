@@ -1,34 +1,44 @@
 # A message within minutes when someone does one of these things.
-# AWS reports changes to users and rights only in us-east-1, so there is a rule in both places.
 locals {
-  dangerous = {
-    "detail-type" = ["AWS API Call via CloudTrail"]
-    detail = {
-      eventName = [
-        # switching off the logs
-        "StopLogging", "DeleteTrail", "UpdateTrail", "PutEventSelectors", "DeleteFlowLogs",
-        # opening the storage
-        "PutBucketPolicy", "DeleteBucketPolicy", "PutBucketAcl", "PutBucketPublicAccessBlock", "DeleteBucketPublicAccessBlock",
-        # opening the network
-        "AuthorizeSecurityGroupIngress", "AuthorizeSecurityGroupEgress", "ModifySecurityGroupRules",
-        # giving away rights
-        "CreateUser", "CreateAccessKey", "AttachRolePolicy", "PutRolePolicy", "AttachUserPolicy", "PutUserPolicy", "UpdateAssumeRolePolicy",
-      ]
+  dangerous = [
+    # switching off the logs
+    "StopLogging", "DeleteTrail", "UpdateTrail", "PutEventSelectors", "DeleteFlowLogs",
+    # opening the storage
+    "PutBucketPolicy", "DeleteBucketPolicy", "PutBucketAcl", "PutBucketPublicAccessBlock", "DeleteBucketPublicAccessBlock",
+    # opening the network
+    "AuthorizeSecurityGroupIngress", "AuthorizeSecurityGroupEgress", "ModifySecurityGroupRules",
+    # giving away rights
+    "CreateUser", "CreateAccessKey", "AttachRolePolicy", "PutRolePolicy", "AttachUserPolicy", "PutUserPolicy", "UpdateAssumeRolePolicy",
+  ]
+
+  switching_off_alarms = [
+    "DisableRule", "DeleteRule", "PutRule", "RemoveTargets",
+    "DeleteTopic", "Unsubscribe", "SetTopicAttributes", "SetSubscriptionAttributes",
+    "DeleteAlarms", "DisableAlarmActions",
+  ]
+
+  # An alarm that is switched off can't report that. So there are two, each with its own mails, and they watch each other.
+  # AWS reports changes to users and rights only in us-east-1, so both exist in both places.
+  alarms = {
+    for pair in setproduct(["alarm", "guard"], ["ap-southeast-1", "us-east-1"]) : "${pair[0]} ${pair[1]}" => {
+      name   = "kelip-${pair[0]}"
+      region = pair[1]
+      events = concat(pair[0] == "alarm" ? local.dangerous : [], local.switching_off_alarms)
     }
   }
 }
 
 resource "aws_sns_topic" "alarm" {
   #checkov:skip=CKV_AWS_26:The messages say who changed what, and hold no customer data. An own key costs money every month.
-  for_each = toset(["ap-southeast-1", "us-east-1"])
-  region   = each.key
-  name     = "kelip-alarm"
+  for_each = local.alarms
+  region   = each.value.region
+  name     = each.value.name
 }
 
 resource "aws_sns_topic_policy" "alarm" {
-  for_each = aws_sns_topic.alarm
-  region   = each.key
-  arn      = each.value.arn
+  for_each = local.alarms
+  region   = each.value.region
+  arn      = aws_sns_topic.alarm[each.key].arn
 
   policy = jsonencode({
     Version = "2012-10-17"
@@ -37,34 +47,38 @@ resource "aws_sns_topic_policy" "alarm" {
       Effect    = "Allow"
       Principal = { Service = ["events.amazonaws.com", "cloudwatch.amazonaws.com"] }
       Action    = "sns:Publish"
-      Resource  = each.value.arn
+      Resource  = aws_sns_topic.alarm[each.key].arn
       Condition = { StringEquals = { "aws:SourceAccount" = var.account_id } }
     }]
   })
 }
 
-# AWS first sends a mail with a link. No alarm arrives before you have clicked it.
+# AWS first sends four mails with a link. No alarm arrives before you have clicked them.
 resource "aws_sns_topic_subscription" "alarm" {
-  for_each  = var.alarm_email == "" ? {} : aws_sns_topic.alarm
-  region    = each.key
-  topic_arn = each.value.arn
+  for_each  = var.alarm_email == "" ? {} : local.alarms
+  region    = each.value.region
+  topic_arn = aws_sns_topic.alarm[each.key].arn
   protocol  = "email"
   endpoint  = var.alarm_email
 }
 
-resource "aws_cloudwatch_event_rule" "dangerous" {
-  for_each      = aws_sns_topic.alarm
-  region        = each.key
-  name          = "kelip-dangerous-change"
-  description   = "Someone opened something, gave away rights, or switched off the logs"
-  event_pattern = jsonencode(local.dangerous)
+resource "aws_cloudwatch_event_rule" "alarm" {
+  for_each    = local.alarms
+  region      = each.value.region
+  name        = each.value.name
+  description = "Someone changed something dangerous, or switched off an alarm"
+
+  event_pattern = jsonencode({
+    "detail-type" = ["AWS API Call via CloudTrail"]
+    detail        = { eventName = each.value.events }
+  })
 }
 
-resource "aws_cloudwatch_event_target" "dangerous" {
-  for_each = aws_sns_topic.alarm
-  region   = each.key
-  rule     = aws_cloudwatch_event_rule.dangerous[each.key].name
-  arn      = each.value.arn
+resource "aws_cloudwatch_event_target" "alarm" {
+  for_each = local.alarms
+  region   = each.value.region
+  rule     = aws_cloudwatch_event_rule.alarm[each.key].name
+  arn      = aws_sns_topic.alarm[each.key].arn
 }
 
 resource "aws_cloudwatch_metric_alarm" "website" {
@@ -78,8 +92,8 @@ resource "aws_cloudwatch_metric_alarm" "website" {
   period              = 60
   evaluation_periods  = 3
   treat_missing_data  = "breaching"
-  alarm_actions       = [aws_sns_topic.alarm["ap-southeast-1"].arn]
-  ok_actions          = [aws_sns_topic.alarm["ap-southeast-1"].arn]
+  alarm_actions       = [aws_sns_topic.alarm["alarm ap-southeast-1"].arn]
+  ok_actions          = [aws_sns_topic.alarm["alarm ap-southeast-1"].arn]
 
   dimensions = {
     LoadBalancer = aws_lb.web.arn_suffix

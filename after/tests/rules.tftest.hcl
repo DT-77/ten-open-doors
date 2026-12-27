@@ -25,6 +25,11 @@ run "network" {
     condition     = aws_autoscaling_group.web.min_size >= 2 && length(distinct([for s in aws_subnet.private : s.availability_zone])) == 2
     error_message = "There must be two servers in two buildings."
   }
+
+  assert {
+    condition     = aws_autoscaling_group.web.max_instance_lifetime <= 604800 && startswith(aws_launch_template.web.image_id, "resolve:ssm:")
+    error_message = "Servers must be replaced every week by updated ones."
+  }
 }
 
 run "access" {
@@ -69,9 +74,15 @@ run "logs" {
   assert {
     condition = alltrue([for region in ["ap-southeast-1", "us-east-1"] :
       alltrue([for name in ["StopLogging", "PutBucketPolicy", "AuthorizeSecurityGroupIngress", "CreateAccessKey"] :
-      strcontains(try(aws_cloudwatch_event_rule.dangerous[region].event_pattern, ""), "\"${name}\"")])
+      strcontains(try(aws_cloudwatch_event_rule.alarm["alarm ${region}"].event_pattern, ""), "\"${name}\"")])
     ])
     error_message = "The alarm must know the most dangerous changes, in both regions."
+  }
+
+  # A rule that is switched off can't report that itself.
+  assert {
+    condition     = alltrue([for name, rule in aws_cloudwatch_event_rule.alarm : strcontains(rule.event_pattern, "\"DisableRule\"") && strcontains(rule.event_pattern, "\"DeleteTopic\"")]) && length(aws_cloudwatch_event_rule.alarm) == 4
+    error_message = "The two alarms must watch each other, in both regions."
   }
 }
 

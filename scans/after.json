@@ -21,15 +21,7 @@
   {
    "check": "CKV_AWS_26",
    "name": "Ensure all data stored in the SNS topic is encrypted",
-   "resource": "aws_sns_topic.alarm[\"ap-southeast-1\"]",
-   "file": "after/alarms.tf",
-   "result": "SKIPPED",
-   "reason": "The messages say who changed what, and hold no customer data. An own key costs money every month."
-  },
-  {
-   "check": "CKV_AWS_26",
-   "name": "Ensure all data stored in the SNS topic is encrypted",
-   "resource": "aws_sns_topic.alarm[\"us-east-1\"]",
+   "resource": "aws_sns_topic.alarm",
    "file": "after/alarms.tf",
    "result": "SKIPPED",
    "reason": "The messages say who changed what, and hold no customer data. An own key costs money every month."
@@ -175,14 +167,28 @@
     "check": "AWS-0095",
     "name": "Unencrypted SNS topic.",
     "severity": "HIGH",
-    "resource": "aws_sns_topic.alarm[\"ap-southeast-1\"]",
+    "resource": "aws_sns_topic.alarm[\"alarm ap-southeast-1\"]",
     "file": "after/alarms.tf"
    },
    {
     "check": "AWS-0095",
     "name": "Unencrypted SNS topic.",
     "severity": "HIGH",
-    "resource": "aws_sns_topic.alarm[\"us-east-1\"]",
+    "resource": "aws_sns_topic.alarm[\"alarm us-east-1\"]",
+    "file": "after/alarms.tf"
+   },
+   {
+    "check": "AWS-0095",
+    "name": "Unencrypted SNS topic.",
+    "severity": "HIGH",
+    "resource": "aws_sns_topic.alarm[\"guard ap-southeast-1\"]",
+    "file": "after/alarms.tf"
+   },
+   {
+    "check": "AWS-0095",
+    "name": "Unencrypted SNS topic.",
+    "severity": "HIGH",
+    "resource": "aws_sns_topic.alarm[\"guard us-east-1\"]",
     "file": "after/alarms.tf"
    },
    {
