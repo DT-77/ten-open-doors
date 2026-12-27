@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 500" role="img" aria-labelledby="t d" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <title id="t">The same small cloud setup before and after the repairs</title>
+  <desc id="d">Before: the internet reaches the web server on two open ports and opens the invoices directly, the server may do everything, and nothing is logged. After: one encrypted way in, the server may only read and save invoices, the invoices are closed to the internet, and everything is logged.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5b6472"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1d5fd1"/></marker>
+  </defs>
+  <rect width="960" height="500" fill="#fff"/>
+  <line x1="480" y1="28" x2="480" y2="472" stroke="#d9dee7"/>
+
+  <g fill="#1b2330" font-size="24" font-weight="600"><text x="32" y="52">Before</text><text x="512" y="52">After</text></g>
+  <g font-size="16" fill="#5b6472"><text x="32" y="78">30 problems found</text><text x="512" y="78">0 problems, 12 written exceptions</text></g>
+
+  <!-- before -->
+  <g fill="#fff" stroke="#5b6472" stroke-width="1.5">
+    <rect x="152" y="104" width="176" height="48" rx="24"/>
+    <rect x="32" y="248" width="176" height="60" rx="8"/>
+    <rect x="272" y="248" width="176" height="60" rx="8"/>
+    <rect x="152" y="396" width="176" height="60" rx="8" stroke-dasharray="6 5"/>
+  </g>
+  <g font-size="17" fill="#1b2330" text-anchor="middle">
+    <text x="240" y="134">Internet</text><text x="120" y="284">Web server</text><text x="360" y="284">Invoices</text><text x="240" y="432" fill="#5b6472">No logs</text>
+  </g>
+  <g stroke="#5b6472" stroke-width="1.5" fill="none" marker-end="url(#a)">
+    <path d="M200 152L130 246"/><path d="M280 152L350 246"/><path d="M208 278H270"/>
+  </g>
+  <g font-size="14" fill="#5b6472">
+    <text x="32" y="184">Website and</text><text x="32" y="202">remote login open</text>
+    <text x="334" y="184">Anyone can</text><text x="334" y="202">open them</text>
+    <text x="239" y="334" text-anchor="middle">The server may do everything in the account</text>
+  </g>
+
+  <!-- after -->
+  <g fill="#fff" stroke="#1d5fd1" stroke-width="2">
+    <rect x="632" y="104" width="176" height="48" rx="24" stroke="#5b6472" stroke-width="1.5"/>
+    <rect x="512" y="248" width="176" height="60" rx="8"/>
+    <rect x="752" y="248" width="176" height="60" rx="8"/>
+    <rect x="632" y="396" width="176" height="60" rx="8"/>
+  </g>
+  <g font-size="17" fill="#1b2330" text-anchor="middle">
+    <text x="720" y="134">Internet</text><text x="600" y="284">Web server</text><text x="840" y="284">Invoices</text><text x="720" y="432">Logs, kept one year</text>
+  </g>
+  <g stroke="#1d5fd1" stroke-width="2" fill="none" marker-end="url(#b)">
+    <path d="M680 152L610 246"/><path d="M688 278H750"/><path d="M600 308L668 394"/><path d="M840 308L772 394"/>
+  </g>
+  <g font-size="14" fill="#1d5fd1">
+    <text x="512" y="184">Only the website,</text><text x="512" y="202">encrypted</text>
+    <text x="800" y="184">Closed to</text><text x="800" y="202">the internet</text>
+    <text x="719" y="334" text-anchor="middle">Read and save,</text><text x="719" y="352" text-anchor="middle">nothing else</text>
+  </g>
+</svg>

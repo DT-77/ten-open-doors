@@ -1,0 +1,102 @@
+{
+ "scanner": "Checkov 3.4.15",
+ "passed": 74,
+ "findings": [
+  {
+   "check": "CKV2_AWS_10",
+   "name": "Ensure CloudTrail trails are integrated with CloudWatch Logs",
+   "resource": "aws_cloudtrail.main",
+   "file": "after/logging.tf",
+   "result": "SKIPPED",
+   "reason": "Live alarms are the next step. They cost extra and need someone who reads them."
+  },
+  {
+   "check": "CKV_AWS_252",
+   "name": "Ensure CloudTrail defines an SNS Topic",
+   "resource": "aws_cloudtrail.main",
+   "file": "after/logging.tf",
+   "result": "SKIPPED",
+   "reason": "Nobody at this company watches messages at night. The trail is for looking back."
+  },
+  {
+   "check": "CKV_AWS_35",
+   "name": "Ensure CloudTrail logs are encrypted at rest using KMS CMKs",
+   "resource": "aws_cloudtrail.main",
+   "file": "after/logging.tf",
+   "result": "SKIPPED",
+   "reason": "AWS already encrypts the logs. An own key costs money every month."
+  },
+  {
+   "check": "CKV2_AWS_62",
+   "name": "Ensure S3 buckets should have event notifications enabled",
+   "resource": "aws_s3_bucket.logs",
+   "file": "after/logging.tf",
+   "result": "SKIPPED",
+   "reason": "Nothing has to react when a log is saved."
+  },
+  {
+   "check": "CKV_AWS_144",
+   "name": "Ensure that S3 bucket has cross-region replication enabled",
+   "resource": "aws_s3_bucket.logs",
+   "file": "after/logging.tf",
+   "result": "SKIPPED",
+   "reason": "A second copy in another country costs money. One copy is enough for logs."
+  },
+  {
+   "check": "CKV_AWS_145",
+   "name": "Ensure that S3 buckets are encrypted with KMS by default",
+   "resource": "aws_s3_bucket.logs",
+   "file": "after/logging.tf",
+   "result": "SKIPPED",
+   "reason": "AWS already encrypts every new file. An own key costs money every month."
+  },
+  {
+   "check": "CKV_AWS_18",
+   "name": "Ensure the S3 bucket has access logging enabled",
+   "resource": "aws_s3_bucket.logs",
+   "file": "after/logging.tf",
+   "result": "SKIPPED",
+   "reason": "This is the bucket for logs. Logging the logs would never end."
+  },
+  {
+   "check": "CKV_AWS_126",
+   "name": "Ensure that detailed monitoring is enabled for EC2 instances",
+   "resource": "aws_instance.web",
+   "file": "after/server.tf",
+   "result": "SKIPPED",
+   "reason": "Measuring every minute costs extra. Every five minutes is enough for one small website."
+  },
+  {
+   "check": "CKV2_AWS_62",
+   "name": "Ensure S3 buckets should have event notifications enabled",
+   "resource": "aws_s3_bucket.invoices",
+   "file": "after/storage.tf",
+   "result": "SKIPPED",
+   "reason": "Nothing has to react when an invoice is saved."
+  },
+  {
+   "check": "CKV_AWS_144",
+   "name": "Ensure that S3 bucket has cross-region replication enabled",
+   "resource": "aws_s3_bucket.invoices",
+   "file": "after/storage.tf",
+   "result": "SKIPPED",
+   "reason": "A second copy in another country costs money and moves customer data abroad. Old versions are kept instead."
+  },
+  {
+   "check": "CKV_AWS_145",
+   "name": "Ensure that S3 buckets are encrypted with KMS by default",
+   "resource": "aws_s3_bucket.invoices",
+   "file": "after/storage.tf",
+   "result": "SKIPPED",
+   "reason": "AWS already encrypts every new file. An own key costs money every month and can be lost."
+  },
+  {
+   "check": "CKV_AWS_18",
+   "name": "Ensure the S3 bucket has access logging enabled",
+   "resource": "aws_s3_bucket.invoices",
+   "file": "after/storage.tf",
+   "result": "SKIPPED",
+   "reason": "The audit trail in logging.tf already writes down every time an invoice is opened."
+  }
+ ]
+}

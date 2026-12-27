@@ -1,0 +1,16 @@
+{
+ "before": {
+  "built": 16,
+  "stable": "yes",
+  "left_over": 0,
+  "invoice_kept": "yes",
+  "delete_on_purpose": "no switch for it"
+ },
+ "after": {
+  "built": 27,
+  "stable": "yes",
+  "left_over": 0,
+  "invoice_kept": "yes",
+  "delete_on_purpose": "yes"
+ }
+}

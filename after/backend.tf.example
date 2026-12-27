@@ -1,0 +1,14 @@
+# Only for a team, or for more than one computer. Rename this file to backend.tf to use it.
+# It keeps Terraform's memory (the "state") in a bucket. That bucket must exist first.
+# use_lockfile stops two people from changing things at the same time.
+# It replaces the older way with a DynamoDB table, which is deprecated.
+
+terraform {
+  backend "s3" {
+    bucket       = "kelip-state-123456789012"
+    key          = "website.tfstate"
+    region       = "ap-southeast-1"
+    encrypt      = true
+    use_lockfile = true
+  }
+}

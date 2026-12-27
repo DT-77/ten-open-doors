@@ -1,0 +1,246 @@
+{
+ "scanner": "Checkov 3.4.15",
+ "passed": 33,
+ "findings": [
+  {
+   "check": "CKV2_AWS_40",
+   "name": "Ensure AWS IAM policy does not allow full IAM privileges",
+   "resource": "aws_iam_role_policy.web",
+   "file": "before/access.tf",
+   "result": "FAILED",
+   "reason": ""
+  },
+  {
+   "check": "CKV_AWS_286",
+   "name": "Ensure IAM policies does not allow privilege escalation",
+   "resource": "aws_iam_role_policy.web",
+   "file": "before/access.tf",
+   "result": "FAILED",
+   "reason": ""
+  },
+  {
+   "check": "CKV_AWS_287",
+   "name": "Ensure IAM policies does not allow credentials exposure",
+   "resource": "aws_iam_role_policy.web",
+   "file": "before/access.tf",
+   "result": "FAILED",
+   "reason": ""
+  },
+  {
+   "check": "CKV_AWS_288",
+   "name": "Ensure IAM policies does not allow data exfiltration",
+   "resource": "aws_iam_role_policy.web",
+   "file": "before/access.tf",
+   "result": "FAILED",
+   "reason": ""
+  },
+  {
+   "check": "CKV_AWS_289",
+   "name": "Ensure IAM policies does not allow permissions management / resource exposure without constraints",
+   "resource": "aws_iam_role_policy.web",
+   "file": "before/access.tf",
+   "result": "FAILED",
+   "reason": ""
+  },
+  {
+   "check": "CKV_AWS_290",
+   "name": "Ensure IAM policies does not allow write access without constraints",
+   "resource": "aws_iam_role_policy.web",
+   "file": "before/access.tf",
+   "result": "FAILED",
+   "reason": ""
+  },
+  {
+   "check": "CKV_AWS_355",
+   "name": "Ensure no IAM policies documents allow \"*\" as a statement's resource for restrictable actions",
+   "resource": "aws_iam_role_policy.web",
+   "file": "before/access.tf",
+   "result": "FAILED",
+   "reason": ""
+  },
+  {
+   "check": "CKV_AWS_62",
+   "name": "Ensure IAM policies that allow full \"*-*\" administrative privileges are not created",
+   "resource": "aws_iam_role_policy.web",
+   "file": "before/access.tf",
+   "result": "FAILED",
+   "reason": ""
+  },
+  {
+   "check": "CKV_AWS_63",
+   "name": "Ensure no IAM policies documents allow \"*\" as a statement's actions",
+   "resource": "aws_iam_role_policy.web",
+   "file": "before/access.tf",
+   "result": "FAILED",
+   "reason": ""
+  },
+  {
+   "check": "CKV_AWS_130",
+   "name": "Ensure VPC subnets do not assign public IP by default",
+   "resource": "aws_subnet.public",
+   "file": "before/network.tf",
+   "result": "FAILED",
+   "reason": ""
+  },
+  {
+   "check": "CKV2_AWS_11",
+   "name": "Ensure VPC flow logging is enabled in all VPCs",
+   "resource": "aws_vpc.main",
+   "file": "before/network.tf",
+   "result": "FAILED",
+   "reason": ""
+  },
+  {
+   "check": "CKV2_AWS_12",
+   "name": "Ensure the default security group of every VPC restricts all traffic",
+   "resource": "aws_vpc.main",
+   "file": "before/network.tf",
+   "result": "FAILED",
+   "reason": ""
+  },
+  {
+   "check": "CKV_AWS_24",
+   "name": "Ensure no security groups allow ingress from 0.0.0.0:0 to port 22",
+   "resource": "aws_vpc_security_group_ingress_rule.ssh",
+   "file": "before/network.tf",
+   "result": "FAILED",
+   "reason": ""
+  },
+  {
+   "check": "CKV_AWS_260",
+   "name": "Ensure no security groups allow ingress from 0.0.0.0:0 to port 80",
+   "resource": "aws_vpc_security_group_ingress_rule.website",
+   "file": "before/network.tf",
+   "result": "FAILED",
+   "reason": ""
+  },
+  {
+   "check": "CKV_AWS_126",
+   "name": "Ensure that detailed monitoring is enabled for EC2 instances",
+   "resource": "aws_instance.web",
+   "file": "before/server.tf",
+   "result": "FAILED",
+   "reason": ""
+  },
+  {
+   "check": "CKV_AWS_135",
+   "name": "Ensure that EC2 is EBS optimized",
+   "resource": "aws_instance.web",
+   "file": "before/server.tf",
+   "result": "FAILED",
+   "reason": ""
+  },
+  {
+   "check": "CKV_AWS_79",
+   "name": "Ensure Instance Metadata Service Version 1 is not enabled",
+   "resource": "aws_instance.web",
+   "file": "before/server.tf",
+   "result": "FAILED",
+   "reason": ""
+  },
+  {
+   "check": "CKV_AWS_8",
+   "name": "Ensure all data stored in the Launch configuration or instance Elastic Blocks Store is securely encrypted",
+   "resource": "aws_instance.web",
+   "file": "before/server.tf",
+   "result": "FAILED",
+   "reason": ""
+  },
+  {
+   "check": "CKV2_AWS_6",
+   "name": "Ensure that S3 bucket has a Public Access block",
+   "resource": "aws_s3_bucket.invoices",
+   "file": "before/storage.tf",
+   "result": "FAILED",
+   "reason": ""
+  },
+  {
+   "check": "CKV2_AWS_61",
+   "name": "Ensure that an S3 bucket has a lifecycle configuration",
+   "resource": "aws_s3_bucket.invoices",
+   "file": "before/storage.tf",
+   "result": "FAILED",
+   "reason": ""
+  },
+  {
+   "check": "CKV2_AWS_62",
+   "name": "Ensure S3 buckets should have event notifications enabled",
+   "resource": "aws_s3_bucket.invoices",
+   "file": "before/storage.tf",
+   "result": "FAILED",
+   "reason": ""
+  },
+  {
+   "check": "CKV_AWS_144",
+   "name": "Ensure that S3 bucket has cross-region replication enabled",
+   "resource": "aws_s3_bucket.invoices",
+   "file": "before/storage.tf",
+   "result": "FAILED",
+   "reason": ""
+  },
+  {
+   "check": "CKV_AWS_145",
+   "name": "Ensure that S3 buckets are encrypted with KMS by default",
+   "resource": "aws_s3_bucket.invoices",
+   "file": "before/storage.tf",
+   "result": "FAILED",
+   "reason": ""
+  },
+  {
+   "check": "CKV_AWS_18",
+   "name": "Ensure the S3 bucket has access logging enabled",
+   "resource": "aws_s3_bucket.invoices",
+   "file": "before/storage.tf",
+   "result": "FAILED",
+   "reason": ""
+  },
+  {
+   "check": "CKV_AWS_21",
+   "name": "Ensure all data stored in the S3 bucket have versioning enabled",
+   "resource": "aws_s3_bucket.invoices",
+   "file": "before/storage.tf",
+   "result": "FAILED",
+   "reason": ""
+  },
+  {
+   "check": "CKV_AWS_70",
+   "name": "Ensure S3 bucket does not allow an action with any Principal",
+   "resource": "aws_s3_bucket_policy.invoices",
+   "file": "before/storage.tf",
+   "result": "FAILED",
+   "reason": ""
+  },
+  {
+   "check": "CKV_AWS_53",
+   "name": "Ensure S3 bucket has block public ACLS enabled",
+   "resource": "aws_s3_bucket_public_access_block.invoices",
+   "file": "before/storage.tf",
+   "result": "FAILED",
+   "reason": ""
+  },
+  {
+   "check": "CKV_AWS_54",
+   "name": "Ensure S3 bucket has block public policy enabled",
+   "resource": "aws_s3_bucket_public_access_block.invoices",
+   "file": "before/storage.tf",
+   "result": "FAILED",
+   "reason": ""
+  },
+  {
+   "check": "CKV_AWS_55",
+   "name": "Ensure S3 bucket has ignore public ACLs enabled",
+   "resource": "aws_s3_bucket_public_access_block.invoices",
+   "file": "before/storage.tf",
+   "result": "FAILED",
+   "reason": ""
+  },
+  {
+   "check": "CKV_AWS_56",
+   "name": "Ensure S3 bucket has 'restrict_public_buckets' enabled",
+   "resource": "aws_s3_bucket_public_access_block.invoices",
+   "file": "before/storage.tf",
+   "result": "FAILED",
+   "reason": ""
+  }
+ ]
+}

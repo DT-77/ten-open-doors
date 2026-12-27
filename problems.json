@@ -1,0 +1,75 @@
+{
+ "problems": [
+  {
+   "id": "public-invoices", "title": "Anyone can open the customer invoices", "reach": 3, "damage": 3,
+   "checks": ["CKV_AWS_53", "CKV_AWS_54", "CKV_AWS_55", "CKV_AWS_56", "CKV_AWS_70", "CKV2_AWS_6"],
+   "why": "It needs no password and no skill, only the address of a file.",
+   "fix": "The rule that lets everyone in is gone, and AWS now refuses any new rule that would."
+  },
+  {
+   "id": "admin-server", "title": "The web server may do everything in the account", "reach": 2, "damage": 3,
+   "checks": ["CKV_AWS_62", "CKV_AWS_63", "CKV_AWS_286", "CKV_AWS_287", "CKV_AWS_288", "CKV_AWS_289", "CKV_AWS_290", "CKV_AWS_355", "CKV2_AWS_40"],
+   "why": "One mistake on the website and the whole account is lost. It goes before the next one, because it makes every other mistake on the server smaller.",
+   "fix": "The server may read and save invoices, and nothing else in the storage. A ready-made AWS policy allows remote login."
+  },
+  {
+   "id": "easy-keys", "title": "The server gives its keys to a simple request", "reach": 2, "damage": 3,
+   "checks": ["CKV_AWS_79"],
+   "why": "A website that can be tricked into opening an address gives away the keys of the server. With problem 2, those keys open everything.",
+   "fix": "The keys now need a token first (IMDSv2), and the answer can't leave the server."
+  },
+  {
+   "id": "open-login", "title": "Remote login is open to the whole internet", "reach": 2, "damage": 2,
+   "checks": ["CKV_AWS_24"],
+   "why": "Everyone can knock on this door, all day. They still need a key or a weakness in the login program.",
+   "fix": "The door is gone. Login goes through AWS Session Manager, which needs no open port."
+  },
+  {
+   "id": "readable-traffic", "title": "Pages and files travel without encryption", "reach": 2, "damage": 2,
+   "checks": ["CKV_AWS_260"],
+   "by_hand": "The bucket also accepts connections without encryption. Checkov only asks about that when a bucket is opened with an ACL.",
+   "why": "Someone on the same network, such as public Wi-Fi, can read along.",
+   "fix": "The website only answers on port 443, and the bucket refuses connections without encryption."
+  },
+  {
+   "id": "no-logs", "title": "Nobody would know that something happened", "reach": 1, "damage": 3,
+   "checks": ["CKV2_AWS_11"],
+   "by_hand": "There is no audit trail at all. Checkov checks a trail that exists, but does not say that one is missing.",
+   "why": "It lets nobody in. But after an attack, nobody can say what was taken.",
+   "fix": "A trail writes down every change in the account and every invoice that is opened. The network keeps a log too."
+  },
+  {
+   "id": "no-way-back", "title": "A deleted invoice is gone for good", "reach": 1, "damage": 3,
+   "checks": ["CKV_AWS_21", "CKV2_AWS_61"],
+   "why": "One wrong click or one attacker is enough to lose the invoices.",
+   "fix": "Old versions are kept for 90 days, then cleaned up."
+  },
+  {
+   "id": "everything-out", "title": "The server may send anything to anywhere", "reach": 1, "damage": 2,
+   "checks": [],
+   "by_hand": "Checkov 3.4.15 marks this rule as passed. A rule for all traffic has no port numbers, and without port numbers the check says yes.",
+   "why": "It lets nobody in, but makes it easy to carry data out.",
+   "fix": "Only port 443 is open to the outside."
+  },
+  {
+   "id": "plain-disk", "title": "The disk of the server is not encrypted", "reach": 1, "damage": 1,
+   "checks": ["CKV_AWS_8"],
+   "why": "It only matters if someone gets a copy of the disk. The invoices are not on it.",
+   "fix": "The disk is encrypted. That costs nothing extra."
+  },
+  {
+   "id": "loose-defaults", "title": "Loose standard settings", "reach": 1, "damage": 1,
+   "checks": ["CKV_AWS_130", "CKV_AWS_135", "CKV2_AWS_12"],
+   "why": "Nothing uses them today. They are traps for whoever adds the next server.",
+   "fix": "New servers get no public address by themselves, and the default group lets nothing through."
+  }
+ ],
+ "exceptions": ["CKV_AWS_18", "CKV_AWS_126", "CKV_AWS_144", "CKV_AWS_145", "CKV2_AWS_62"],
+ "practice_rows": [
+  ["Parts that were built", "built"],
+  ["Does a second look find nothing to change?", "stable"],
+  ["Parts left after deleting", "left_over"],
+  ["Is an invoice safe from deleting by accident?", "invoice_kept"],
+  ["Can everything still be deleted on purpose?", "delete_on_purpose"]
+ ]
+}
