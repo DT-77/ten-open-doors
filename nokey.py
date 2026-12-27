@@ -43,7 +43,7 @@ class Storage:
     def __enter__(self):
         self.folder = tempfile.TemporaryDirectory()
         certificate(self.folder.name)
-        self.name = f"cloud-nokey-{Path(self.folder.name).name.lower()}"
+        self.name = f"ten-open-doors-{Path(self.folder.name).name.lower()}"
         subprocess.run([cloud.tool("docker"), "run", "-d", "--rm", "--name", self.name,
                         "-p", "127.0.0.1::8333", "-p", "127.0.0.1::8334", "-v", f"{self.folder.name}:/certs:ro",
                         "-e", f"AWS_ACCESS_KEY_ID={USER}", "-e", f"AWS_SECRET_ACCESS_KEY={PASSWORD}", IMAGE,

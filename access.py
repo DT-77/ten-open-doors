@@ -41,7 +41,7 @@ class LocalStack:
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             self.port = s.getsockname()[1]
-        self.name = f"cloud-before-after-{self.port}"
+        self.name = f"ten-open-doors-{self.port}"
         subprocess.run([cloud.tool("docker"), "run", "-d", "--rm", "--name", self.name,
                         "-p", f"127.0.0.1:{self.port}:4566", "-e", "LOCALSTACK_AUTH_TOKEN", "-e", "ENFORCE_IAM=1",
                         "-e", "DISABLE_EVENTS=1", "-e", "EC2_VM_MANAGER=mock", IMAGE],

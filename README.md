@@ -1,4 +1,4 @@
-# Cloud before and after
+# Ten Open Doors
 
 A small company puts its website and its customer invoices in the cloud, and makes ten well-known mistakes. This project finds them, decides what to fix first, repairs them in Terraform and scans again.
 
