@@ -5,7 +5,7 @@
 LocalStack is a stand-in for AWS on this computer. Its answers were checked on a test bucket first:
   it judges people with a key correctly,
   but it lets in everybody without a key, and it ignores "block public access" and "only encrypted".
-So the stranger here is someone with a different AWS account.
+So the stranger here is someone with a different AWS account. nokey.py answers the rest.
 """
 import json
 import os
@@ -100,15 +100,73 @@ def make_user(stack, account, name, actions):
     return key["AccessKeyId"], key["SecretAccessKey"]
 
 
+def changes_by_hand(stack, version, state):
+    """Three things someone could click together in AWS. How many does Terraform notice and undo?"""
+    start = set(cloud.changes(stack, version, state))
+    if start - {"aws_instance.web"}:  # LocalStack forgets the disk of the old server, which doesn't matter here
+        sys.exit(f"{version}: {start} differs before anybody touched it, so this test proves nothing.")
+    ec2, iam, s3 = stack.client("ec2"), stack.client("iam"), stack.client("s3")
+    group = ec2.describe_security_groups(Filters=[{"Name": "group-name", "Values": ["kelip-web"]}])["SecurityGroups"][0]
+    everybody = {"Sid": "ByHand", "Effect": "Allow", "Principal": "*", "Action": "s3:*", "Resource": f"arn:aws:s3:::{cloud.BUCKET}/*"}
+
+    ec2.authorize_security_group_ingress(GroupId=group["GroupId"], IpPermissions=[
+        {"IpProtocol": "tcp", "FromPort": 3389, "ToPort": 3389, "IpRanges": [{"CidrIp": "0.0.0.0/0"}]}])
+    iam.put_role_policy(RoleName="kelip-web", PolicyName="by-hand",
+                        PolicyDocument=rules({"Effect": "Allow", "Action": "*", "Resource": "*"}))
+    s3.put_bucket_policy(Bucket=cloud.BUCKET, Policy=rules(everybody))
+
+    noticed = set(cloud.changes(stack, version, state)) - start
+    cloud.terraform(stack, version, state, "apply", "-auto-approve")
+    ports = {rule.get("FromPort") for rule in
+             ec2.describe_security_groups(GroupIds=[group["GroupId"]])["SecurityGroups"][0]["IpPermissions"]}
+    undone = [3389 not in ports,
+              "by-hand" not in iam.list_role_policies(RoleName="kelip-web")["PolicyNames"],
+              "ByHand" not in s3.get_bucket_policy(Bucket=cloud.BUCKET)["Policy"]]
+    if len(noticed) != sum(undone):
+        sys.exit(f"{version}: noticed {noticed}, but undone {undone}.")
+    return f"{sum(undone)} of 3"
+
+
+def delete_a_log(stack):
+    """The owner may do everything, and still can't delete a locked log."""
+    s3, log = stack.client("s3"), {"Bucket": f"kelip-audit-{cloud.ACCOUNT}", "Key": "test.log"}
+    version = s3.put_object(**log, Body=b"who did what")["VersionId"]
+    if s3.get_object_retention(**log, VersionId=version)["Retention"]["Mode"] != "COMPLIANCE":
+        sys.exit("The log did not get its lock.")
+    return allowed(s3.delete_object, **log, VersionId=version, BypassGovernanceRetention=True)
+
+
+def ring(stack):
+    """Send a dangerous and a harmless event the way CloudTrail would. Only the first may ring."""
+    sqs, sns, events = stack.client("sqs"), stack.client("sns"), stack.client("events")
+    queue = sqs.create_queue(QueueName="listener")["QueueUrl"]
+    arn = sqs.get_queue_attributes(QueueUrl=queue, AttributeNames=["QueueArn"])["Attributes"]["QueueArn"]
+    sqs.set_queue_attributes(QueueUrl=queue, Attributes={"Policy": rules(
+        {"Effect": "Allow", "Principal": {"Service": "sns.amazonaws.com"}, "Action": "sqs:SendMessage", "Resource": arn})})
+    sns.subscribe(TopicArn=f"arn:aws:sns:ap-southeast-1:{cloud.ACCOUNT}:kelip-alarm", Protocol="sqs", Endpoint=arn)
+    for name in ("CreateBucket", "StopLogging"):
+        events.put_events(Entries=[{"Source": "test", "DetailType": "AWS API Call via CloudTrail",
+                                    "Detail": json.dumps({"eventName": name})}])
+    heard = [m["Body"] for _ in range(3) for m in
+             sqs.receive_message(QueueUrl=queue, WaitTimeSeconds=3, MaxNumberOfMessages=10).get("Messages", [])]
+    if any("CreateBucket" in text for text in heard):
+        sys.exit("The alarm also rings for harmless things.")
+    return "yes" if any("StopLogging" in text for text in heard) else "no"
+
+
 def try_version(version):
     with LocalStack() as stack, tempfile.TemporaryDirectory() as folder:
-        cloud.terraform(stack, version, Path(folder, "practice.tfstate"), "apply", "-auto-approve")
+        state = Path(folder, "practice.tfstate")
+        cloud.terraform(stack, version, state, "apply", "-auto-approve")
+        result = {"changes_noticed": changes_by_hand(stack, version, state)}
+        result["log_deleted"] = delete_a_log(stack) if version == "after" else "there is no log"
+        result["alarm"] = ring(stack) if version == "after" else "there is no alarm"
         owner, invoice = stack.client("s3"), {"Bucket": cloud.BUCKET, "Key": KEY}
         owner.put_object(**invoice, Body=b"Invoice 0001, made up")
 
         # The stranger may do everything in their own account, so only our rules can stop them.
         stranger = stack.client("s3", *make_user(stack, STRANGER, "stranger", "s3:*"))
-        result = {"stranger_reads": allowed(stranger.get_object, **invoice)}
+        result["stranger_reads"] = allowed(stranger.get_object, **invoice)
 
         # Act as the web server. Its rights stay the same, only "who may be the server" changes for this test.
         tester = make_user(stack, cloud.ACCOUNT, "tester", "sts:AssumeRole")

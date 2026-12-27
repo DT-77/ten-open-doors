@@ -1,0 +1,14 @@
+{
+ "before": {
+  "visitor_reads": "yes",
+  "plain_connection": "yes",
+  "made_public": "yes",
+  "was_public": "yes"
+ },
+ "after": {
+  "visitor_reads": "no",
+  "plain_connection": "no",
+  "made_public": "no",
+  "was_public": "no"
+ }
+}

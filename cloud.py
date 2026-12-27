@@ -1,6 +1,6 @@
 """Scan both versions, write the reports, and try both on a pretend cloud.
 
-  python cloud.py scan       scan before/ and after/, save the results
+  python cloud.py scan       scan before/ and after/ with two scanners, save the results
   python cloud.py report     write results/ from the saved scans
   python cloud.py check      scan again and stop if anything differs from what is saved
   python cloud.py practice   build and delete both versions on a pretend cloud
@@ -49,22 +49,28 @@ def python_with(folder):
 
 # ---------- scanning ----------
 
-def scan(version):
-    run = subprocess.run(
-        [python_with("scan"), "-m", "checkov.main", "-d", version, "--framework", "terraform",
-         "--output", "json", "--compact", "--skip-download"],
-        cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
-        env={**os.environ, "PYTHONUTF8": "1"})
+OWN_RULES = "CKV_KELIP_1,CKV_KELIP_2,CKV_KELIP_3,CKV2_KELIP_4"
+
+
+def as_json(run, what):
     try:
-        raw = json.loads(run.stdout)
+        return json.loads(run.stdout)
     except json.JSONDecodeError:
-        sys.exit(f"The scan of {version} failed:\n{run.stdout[-800:]}{run.stderr[-800:]}")
+        sys.exit(f"{what} failed:\n{run.stdout[-800:]}{run.stderr[-800:]}")
+
+
+def checkov(folder, *extra):
+    raw = as_json(subprocess.run(
+        [python_with("scan"), "-m", "checkov.main", "-d", str(folder), "--framework", "terraform",
+         "--output", "json", "--compact", "--skip-download", *extra],
+        cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
+        env={**os.environ, "PYTHONUTF8": "1"}), f"Checkov on {folder}")
     if raw["summary"]["parsing_errors"]:
-        sys.exit(f"Checkov could not read all of {version}.")
+        sys.exit(f"Checkov could not read all of {folder}.")
     # Only what the reports need. The full output holds folder names of this computer.
     findings = [
         {"check": c["check_id"], "name": c["check_name"], "resource": c["resource"],
-         "file": f"{version}/{Path(c['file_path']).name}", "result": c["check_result"]["result"],
+         "file": f"{Path(folder).name}/{Path(c['file_path']).name}", "result": c["check_result"]["result"],
          "reason": c["check_result"].get("suppress_comment", "")}
         for kind in ("failed_checks", "skipped_checks") for c in raw["results"][kind]]
     findings.sort(key=lambda f: (f["file"], f["resource"], f["check"]))
@@ -72,9 +78,30 @@ def scan(version):
             "passed": raw["summary"]["passed"], "findings": findings}
 
 
+def own_rules(folder):
+    """The rules in checks/, for what Checkov does not ask by itself."""
+    return checkov(folder, "--external-checks-dir", "checks", "--check", OWN_RULES)
+
+
+def trivy(folder):
+    """The second scanner, with the rules that are built into this version."""
+    raw = as_json(subprocess.run(
+        [tool("trivy"), "config", "--quiet", "--format", "json", "--skip-check-update", "--skip-version-check",
+         "--disable-telemetry", str(folder)],
+        cwd=ROOT, capture_output=True, text=True, encoding="utf-8"), f"Trivy on {folder}")
+    findings = [
+        {"check": m["ID"], "name": m["Title"], "severity": m["Severity"],
+         "resource": m["CauseMetadata"]["Resource"], "file": f"{Path(folder).name}/{part['Target']}"}
+        for part in raw.get("Results", []) for m in part.get("Misconfigurations") or []]
+    findings.sort(key=lambda f: (f["file"], f["resource"], f["check"]))
+    return {"scanner": f"Trivy {raw['Trivy']['Version']}", "findings": findings}
+
+
 def scan_both():
     with ThreadPoolExecutor() as pool:
-        return dict(zip(VERSIONS, pool.map(scan, VERSIONS)))
+        jobs = {v: [pool.submit(job, v) for job in (checkov, own_rules, trivy)] for v in VERSIONS}
+        return {v: {**first.result(), "own": own.result(), "second": second.result()}
+                for v, (first, own, second) in jobs.items()}
 
 
 def as_text(data):
@@ -92,10 +119,10 @@ def ranked(problems):
     return sorted(problems, key=lambda p: (-p["reach"], -p["damage"]))
 
 
-def group(findings, data):
-    """Give every finding of the scanner to one problem, or to the exceptions."""
-    owner = {check: p["id"] for p in data["problems"] for check in p["checks"]}
-    owner.update({check: "exception" for check in data["exceptions"]})
+def group(findings, data, checks="checks", exceptions="exceptions"):
+    """Give every finding of a scanner to one problem, or to the exceptions."""
+    owner = {check: p["id"] for p in data["problems"] for check in p.get(checks, [])}
+    owner.update({check: "exception" for check in data[exceptions]})
     unknown = sorted({f["check"] for f in findings} - owner.keys())
     if unknown:
         sys.exit("Not sorted yet, add them to problems.json: " + ", ".join(unknown))
@@ -109,70 +136,106 @@ def count(scans, version, result):
     return sum(f["result"] == result for f in scans[version]["findings"])
 
 
-def write_reports(scans, data, practice, access):
+def table(rows, result):
+    return ["| | Before | After |", "|---|---|---|",
+            *(f"| {label} | {result['before'][key]} | {result['after'][key]} |" for label, key in rows), ""]
+
+
+def write_reports(scans, data, practice, access, nokey):
     before = [f for f in scans["before"]["findings"] if f["result"] == "FAILED"]
     accepted = [f for f in scans["after"]["findings"] if f["result"] == "SKIPPED"]
+    second = {v: scans[v]["second"]["findings"] for v in VERSIONS}
+    first_name, second_name = scans["before"]["scanner"], scans["before"]["second"]["scanner"]
     groups = group(before, data)
+    others = group(second["before"], data, "second", "second_accepted")
+    if group(second["after"], data, "second", "second_accepted").keys() - {"exception"}:
+        sys.exit(f"{second_name} still finds one of the problems in after/.")
     problems = ranked(data["problems"])
+    missed = [p for p in problems if p["id"] not in groups and p["id"] not in others or p.get("both_missed")]
     pages = {}
 
     out = ["# What to fix first", "",
-           f"{scans['before']['scanner']} found {len(before)} problems in [before/](../before). "
-           "It gives no order, so two questions decide: who can use the mistake, and how much do they get?", "",
-           "| | Problem | Who can use it? | What do they get? | Found by |", "|---|---|---|---|---|"]
+           f"{first_name} found {len(before)} problems in [before/](../before), and {second_name} found "
+           f"{len(second['before'])}. Neither puts them in a useful order, so two questions decide: "
+           "who can use the mistake, and how much do they get?", "",
+           "| | Problem | Who can use it? | What do they get? | Found by | What AWS says |", "|---|---|---|---|---|---|"]
     for n, p in enumerate(problems, 1):
-        hits = len(groups.get(p["id"], []))
-        found = " + ".join(filter(None, [f"scanner ({hits})" if hits else "", "hand" if p.get("by_hand") else ""]))
-        out.append(f"| {n} | {p['title']} | {REACH[p['reach']]} | {DAMAGE[p['damage']]} | {found} |")
-    out += ["", f"The other {len(groups.get('exception', []))} findings are not worth their price here. "
-            "They are in [what is left](3-what-is-left.md).", ""]
+        found = [f"{name} ({len(hits)})" for name, hits in
+                 (("Checkov", groups.get(p["id"])), ("Trivy", others.get(p["id"]))) if hits]
+        if p.get("by_hand"):
+            found.append("hand")
+        out.append(f"| {n} | {p['title']} | {REACH[p['reach']]} | {DAMAGE[p['damage']]} | {' + '.join(found)} | "
+                   f"{p['aws'][1]} |")
+    out += ["", f"The other findings, {len(groups.get('exception', []))} from Checkov and "
+            f"{len(others.get('exception', []))} from Trivy, are not worth their price here. "
+            "They are in [what is left](3-what-is-left.md).", "",
+            "## Does AWS agree with this order?", "",
+            "Mostly. AWS gives its own checks a severity in "
+            "[Security Hub](https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-controls-reference.html). "
+            "The first four are Critical or High there too. AWS judges each mistake alone, and does not know this company. "
+            "That explains the differences:", ""]
+    out += [f"- **{p['title']}:** {p['differs']}" for p in problems if p.get("differs")] + [""]
     for n, p in enumerate(problems, 1):
         out += [f"## {n}. {p['title']}", "", f"- **Why here:** {p['why']}", f"- **Repair:** {p['fix']}"]
         if p.get("by_hand"):
-            out.append(f"- **What the scanner missed:** {p['by_hand']}")
-        checks = sorted({f["check"] for f in groups.get(p["id"], [])})
-        if checks:
-            out.append(f"- **Checks:** {', '.join(checks)}")
+            out.append(f"- **What was missed:** {p['by_hand']}")
+        for name, hits in (("Checkov", groups.get(p["id"], [])), ("Trivy", others.get(p["id"], []))):
+            if hits:
+                out.append(f"- **{name}:** {', '.join(sorted({f['check'] for f in hits}))}")
+        if p["aws"][0]:
+            out.append(f"- **AWS:** {p['aws'][0]}, {p['aws'][1]}")
         out.append("")
     pages["1-what-to-fix-first.md"] = "\n".join(out)
 
     now = {(f["check"], f["resource"]): f for f in scans["after"]["findings"]}
     kept = [f for f in before if (f["check"], f["resource"]) in now]
+    own = {v: scans[v]["own"] for v in VERSIONS}
     out = ["# Before and after", "",
            "| | Before | After |", "|---|---|---|",
-           f"| Problems the scanner reports | {len(before)} | {count(scans, 'after', 'FAILED')} |",
+           f"| Problems Checkov reports | {len(before)} | {count(scans, 'after', 'FAILED')} |",
            f"| Exceptions with a written reason | 0 | {len(accepted)} |",
-           f"| Checks passed | {scans['before']['passed']} | {scans['after']['passed']} |",
-           f"| Mistakes the scanner missed | {sum(bool(p.get('by_hand')) for p in problems)} | 0 |", "",
-           f"Of the {len(before)} problems, {len(before) - len(kept)} are repaired and {len(kept)} are accepted. "
-           f"The other {len(accepted) - len(kept)} exceptions belong to parts that are new, mostly the logs.", "",
-           "## Who can get in", "",
-           "Both versions were built on [LocalStack](https://www.localstack.cloud), a stand-in for AWS "
-           "that checks access rules. Then a stranger and the web server tried these things:", "",
-           "| | Before | After |", "|---|---|---|"]
-    for label, key in data["access_rows"]:
-        out.append(f"| {label} | {access['before'][key]} | {access['after'][key]} |")
-    out += ["", "- **Checked first:** the stranger must get in when the bucket is public, and stay out when it is private. "
-            "Otherwise the test stops, because a refusal would prove nothing.",
-            "- **Not covered:** LocalStack lets in everybody who has no key at all, and it ignores two of the repairs: "
-            "\"block public access\" and \"only encrypted connections\". Those were checked in the code, but not tried.", "",
+           f"| Checks passed in Checkov | {scans['before']['passed']} | {scans['after']['passed']} |",
+           f"| Problems Trivy reports | {len(second['before'])} | {len(second['after'])}, all decided before |",
+           f"| Own rules broken | {len(own['before']['findings'])} | {len(own['after']['findings'])} |",
+           f"| Mistakes both scanners missed | {len(missed)} | 0 |", "",
+           f"Of the {len(before)} problems, {len(before) - len(kept)} are repaired or gone, and {len(kept)} are accepted. "
+           f"The other {len(accepted) - len(kept)} exceptions belong to parts that are new.", "",
+           "## Visitors without a key", "",
+           "The rules for the invoices were taken from the Terraform code and given to "
+           "[SeaweedFS](https://github.com/seaweedfs/seaweedfs), a real storage program that understands them.", ""]
+    out += table(data["nokey_rows"], nokey)
+    out += ["## People and servers with a key", "",
+            "Both versions were built on [LocalStack](https://www.localstack.cloud), a stand-in for AWS "
+            "that checks access rules. Then a stranger, the web server and the owner tried these things:", ""]
+    out += table(data["access_rows"], access)
+    out += ["- **Checked first:** in both tests, a stranger must get in when the bucket is public, and stay out when it "
+            "is private. Otherwise the test stops, because a refusal would prove nothing.",
+            "- **Changes by hand:** an open port, extra rights for the server, and a public bucket. "
+            "Terraform only notices changes to parts that it manages. A whole new bucket made by hand stays unseen.",
+            "- **The alarm:** it got two made-up events. It rang for switching off the logs, and stayed quiet for a "
+            "harmless change. Sending the mail was not tried.", "",
             "## Building and deleting", "",
-           "Both versions were built and deleted on [Moto](https://github.com/getmoto/moto), "
-           "a program that pretends to be AWS on your own computer.", "",
-           "| | Before | After |", "|---|---|---|"]
-    for label, key in data["practice_rows"]:
-        out.append(f"| {label} | {practice['before'][key]} | {practice['after'][key]} |")
-    out += ["", "Moto copies how AWS answers, but it is not AWS. It does not prove that the server, "
-            "the logs or the rules work in a real account.", ""]
+            "Both versions were built and deleted on [Moto](https://github.com/getmoto/moto), "
+            "a program that pretends to be AWS on your own computer.", ""]
+    out += table(data["practice_rows"], practice)
+    out += ["- **Not counted as a change:** Moto forgets the descriptions of firewall rules.",
+            "- **Not deleted in a real account:** logs that are still locked. They stay until their days are over.", "",
+            "All three programs copy how AWS answers, but none of them is AWS. They don't prove that the servers, "
+            "the certificate, the logs or remote login work in a real account.", ""]
     pages["2-before-and-after.md"] = "\n".join(out)
 
     out = ["# What is left, and why", "",
-           f"The scanner would still like {len(accepted)} changes. Each one is switched off in the code, "
+           f"Checkov would still like {len(accepted)} changes. Each one is switched off in the code, "
            "next to the part it belongs to, with this reason:", "",
            "| Part | Check | Reason |", "|---|---|---|"]
     for f in accepted:
         out.append(f"| [{f['resource']}](../{f['file']}) | {f['check']}: {f['name']} | {f['reason']} |")
-    out.append("")
+    out += ["", f"Trivy reports {len(second['after'])} things. They are the same decisions, plus one that a website can't avoid:", "",
+            "| Part | Check | Reason |", "|---|---|---|"]
+    for f in second["after"]:
+        out.append(f"| [{f['resource']}](../{f['file']}) | {f['check']}: {f['name'].rstrip('.')} | "
+                   f"{data['second_accepted'][f['check']]} |")
+    out += ["", "## What an attacker could still try", "", *(f"- {line}" for line in data["still_possible"]), ""]
     pages["3-what-is-left.md"] = "\n".join(out)
     return pages
 
@@ -238,16 +301,45 @@ def terraform(cloud, version, state, *words, fine=(0,)):
     return run
 
 
+def forgotten(change):
+    """The stand-ins forget two small texts that the real AWS keeps. Those are not changes."""
+    before, after = change["change"]["before"], change["change"]["after"]
+    if change["change"]["actions"] != ["update"]:
+        return False
+    different = {key for key in after if before.get(key) != after[key]}
+    if change["type"].startswith("aws_vpc_security_group_"):
+        return different == {"description"}
+    if change["type"] == "aws_vpc_endpoint" and different == {"policy"}:
+        old, new = json.loads(before["policy"]), json.loads(after["policy"])
+        return old == {k: v for k, v in new.items() if k != "Version"}
+    return False
+
+
+def changes(cloud, version, state):
+    """What Terraform would change now, compared with the code. An empty list means that all is as written."""
+    plan = Path(state).with_name("plan")
+    terraform(cloud, version, state, "plan", f"-out={plan}")
+    shown = subprocess.run([tool("terraform"), f"-chdir={version}", "show", "-json", str(plan)],
+                           cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True)
+    found = json.loads(shown.stdout).get("resource_changes", [])
+    return sorted(c["address"] for c in found
+                  if c["change"]["actions"] not in (["no-op"], ["read"]) and not forgotten(c))
+
+
 def build_and_delete(version):
     """The whole setup: build it, ask for the plan again, delete it, count what is left."""
     with PretendCloud() as cloud, tempfile.TemporaryDirectory() as folder:
         state = Path(folder, "practice.tfstate")
         built = terraform(cloud, version, state, "apply", "-auto-approve").stdout
-        again = terraform(cloud, version, state, "plan", "-detailed-exitcode", fine=(0, 2))
-        terraform(cloud, version, state, "destroy", "-auto-approve")
+        again = changes(cloud, version, state)
+        if version == "after":  # the load balancer is protected too, so deleting takes two steps
+            terraform(cloud, version, state, "apply", "-auto-approve", "-var=allow_delete=true")
+            terraform(cloud, version, state, "destroy", "-auto-approve", "-var=allow_delete=true")
+        else:
+            terraform(cloud, version, state, "destroy", "-auto-approve")
         parts = json.loads(state.read_text(encoding="utf-8"))["resources"]
         return {"built": int(built.split("Resources: ")[1].split(" added")[0]),
-                "stable": "yes" if again.returncode == 0 else "no",
+                "stable": "yes" if not again else "no",
                 "left_over": len(parts) + cloud.web("GET", "/")[1].count("<Bucket>")}
 
 
@@ -291,7 +383,7 @@ def main():
         if command == "check" and scan_both() != saved:
             sys.exit("The code and the saved scans do not match. Run: python cloud.py scan")
         pages = write_reports(saved, load("problems.json"), load("scans/practice.json"),
-                              load("scans/access.json"))
+                              load("scans/access.json"), load("scans/nokey.json"))
         for name, text in pages.items():
             path = ROOT / "results" / name
             if command == "report":

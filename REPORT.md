@@ -6,11 +6,13 @@
 
 | | Before | After |
 |---|---|---|
-| Problems the scanner reports | 30 | **0** |
-| Exceptions with a written reason | 0 | **12** |
-| Mistakes the scanner missed | 3 | **0** |
-| Can a stranger open an invoice? | yes | **no** |
+| Problems Checkov reports | 30 | **0** |
+| Exceptions with a written reason | 0 | **20** |
+| Problems Trivy reports | 13 | **12, all decided before** |
+| Mistakes both scanners missed | 2 | **0** |
+| Can someone without any key open an invoice? | yes | **no** |
 | Can the web server make new users? | yes | **no** |
+| Can the owner delete a log? | no log | **no** |
 | Can the website read and save invoices? | yes | **yes** |
 
 ## The three that could not wait
@@ -25,23 +27,37 @@ Numbers 2 and 3 belong together: the third gives an attacker the keys, and the s
 
 The other seven are in [what to fix first](results/1-what-to-fix-first.md).
 
+## What it costs
+
+Prices for Singapore, for 730 hours, without tax and traffic. Checked on 27 December 2026.
+
+| Per month, in US dollars | Before | After |
+|---|---|---|
+| Servers and their disks | 10 | 21 |
+| Load balancer | 0 | 18 |
+| Public addresses | 4 | 7 |
+| Private roads for remote login | 0 | 19 |
+| **Together, about** | **14** | **65** |
+
+The logs and alarms add a few cents to a few dollars, depending on use. **To save money,** one server instead of two saves about 10 dollars, and doing without remote login saves 19.
+
 ## What we left on purpose
 
 - **No second copy in another country.** It costs money and moves customer data abroad. Deleted invoices can be brought back for 90 days instead.
 - **No encryption key of our own.** AWS already encrypts the files. An own key costs money every month, and losing it means losing the invoices.
-- **No alarms at night.** The logs are there, but nobody reads them live. This is the first thing to add when someone has time for it.
+- **No web firewall.** The website has no forms and no login. When it gets one, this comes first.
 
-All twelve are in [what is left](results/3-what-is-left.md).
+All twenty are in [what is left](results/3-what-is-left.md), with what an attacker could still try.
 
 ## What we don't know yet
 
-- The setup was scanned, and tried on two stand-ins for AWS on our own computer. It has not run in a real AWS account.
-- The stranger in our test had a different AWS account. Someone without any account could not be tried there.
-- A scan reads the plan. It does not see what someone changes by hand later.
-- The website itself was not part of this.
+- The setup was scanned and tried on stand-ins for AWS on our own computer. It has not run in a real AWS account.
+- We still have to see that the audit trail can write to the locked storage. The AWS documents we read don't say so.
+- Changes by hand are only noticed when someone runs the check, and only for parts that are in the plan.
 
 ## Next steps
 
 1. Decide who pays for the account, and set a spending alert.
-2. Build it in a test account, and check from outside that the invoices stay closed.
-3. Delete the test account's setup again, and only then plan the real one.
+2. Build it in a test account without the lock, and check from outside that the invoices stay closed.
+3. Try the lock with one day, and see if new logs arrive.
+4. Delete the test setup again, and only then plan the real one.

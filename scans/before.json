@@ -242,5 +242,131 @@
    "result": "FAILED",
    "reason": ""
   }
- ]
+ ],
+ "own": {
+  "scanner": "Checkov 3.4.15",
+  "passed": 1,
+  "findings": [
+   {
+    "check": "CKV_KELIP_3",
+    "name": "No role gets every right of a service",
+    "resource": "aws_iam_role_policy.web",
+    "file": "before/access.tf",
+    "result": "FAILED",
+    "reason": ""
+   },
+   {
+    "check": "CKV_KELIP_1",
+    "name": "Nothing inside may send traffic to the whole internet",
+    "resource": "aws_vpc_security_group_egress_rule.all",
+    "file": "before/network.tf",
+    "result": "FAILED",
+    "reason": ""
+   },
+   {
+    "check": "CKV_KELIP_2",
+    "name": "Every bucket policy refuses connections that are not encrypted",
+    "resource": "aws_s3_bucket_policy.invoices",
+    "file": "before/storage.tf",
+    "result": "FAILED",
+    "reason": ""
+   }
+  ]
+ },
+ "second": {
+  "scanner": "Trivy 0.77.0",
+  "findings": [
+   {
+    "check": "AWS-0164",
+    "name": "Instances in a subnet should not receive a public IP address by default.",
+    "severity": "HIGH",
+    "resource": "aws_subnet.public",
+    "file": "before/network.tf"
+   },
+   {
+    "check": "AWS-0178",
+    "name": "VPC Flow Logs is a feature that enables you to capture information about the IP traffic going to and from network interfaces in your VPC. After you've created a flow log, you can view and retrieve its data in Amazon CloudWatch Logs. It is recommended that VPC Flow Logs be enabled for packet \"Rejects\" for VPCs.",
+    "severity": "MEDIUM",
+    "resource": "aws_vpc.main",
+    "file": "before/network.tf"
+   },
+   {
+    "check": "AWS-0104",
+    "name": "A security group rule should not allow unrestricted egress to any IP address.",
+    "severity": "CRITICAL",
+    "resource": "aws_vpc_security_group_egress_rule.all",
+    "file": "before/network.tf"
+   },
+   {
+    "check": "AWS-0107",
+    "name": "Security groups should not allow unrestricted ingress to SSH or RDP from any IP address.",
+    "severity": "HIGH",
+    "resource": "aws_vpc_security_group_ingress_rule.ssh",
+    "file": "before/network.tf"
+   },
+   {
+    "check": "AWS-0028",
+    "name": "aws_instance should activate session tokens for Instance Metadata Service.",
+    "severity": "HIGH",
+    "resource": "aws_instance.web",
+    "file": "before/server.tf"
+   },
+   {
+    "check": "AWS-0131",
+    "name": "Instance with unencrypted block device.",
+    "severity": "HIGH",
+    "resource": "aws_instance.web",
+    "file": "before/server.tf"
+   },
+   {
+    "check": "AWS-0089",
+    "name": "S3 Bucket Logging",
+    "severity": "LOW",
+    "resource": "aws_s3_bucket.invoices",
+    "file": "before/storage.tf"
+   },
+   {
+    "check": "AWS-0090",
+    "name": "S3 Data should be versioned",
+    "severity": "MEDIUM",
+    "resource": "aws_s3_bucket.invoices",
+    "file": "before/storage.tf"
+   },
+   {
+    "check": "AWS-0132",
+    "name": "S3 encryption should use Customer Managed Keys",
+    "severity": "HIGH",
+    "resource": "aws_s3_bucket.invoices",
+    "file": "before/storage.tf"
+   },
+   {
+    "check": "AWS-0086",
+    "name": "S3 Access block should block public ACL",
+    "severity": "HIGH",
+    "resource": "aws_s3_bucket_public_access_block.invoices",
+    "file": "before/storage.tf"
+   },
+   {
+    "check": "AWS-0087",
+    "name": "S3 Access block should block public policy",
+    "severity": "HIGH",
+    "resource": "aws_s3_bucket_public_access_block.invoices",
+    "file": "before/storage.tf"
+   },
+   {
+    "check": "AWS-0091",
+    "name": "S3 Access Block should Ignore Public ACL",
+    "severity": "HIGH",
+    "resource": "aws_s3_bucket_public_access_block.invoices",
+    "file": "before/storage.tf"
+   },
+   {
+    "check": "AWS-0093",
+    "name": "S3 Access block should restrict public bucket to limit access",
+    "severity": "HIGH",
+    "resource": "aws_s3_bucket_public_access_block.invoices",
+    "file": "before/storage.tf"
+   }
+  ]
+ }
 }

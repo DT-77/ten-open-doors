@@ -27,9 +27,38 @@ resource "aws_iam_role_policy" "web" {
 }
 
 # Remote login through AWS Session Manager instead of an open port.
-resource "aws_iam_role_policy_attachment" "remote_login" {
-  role       = aws_iam_role.web.name
-  policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+# AWS has a ready-made policy for this, but that one can also read saved settings and passwords.
+resource "aws_iam_role_policy" "remote_login" {
+  #checkov:skip=CKV_AWS_290:Login channels have no name to point to. The same five rights are in the example from AWS.
+  #checkov:skip=CKV_AWS_355:Login channels have no name to point to. The same five rights are in the example from AWS.
+  name = "remote-login"
+  role = aws_iam_role.web.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = [
+        "ssm:UpdateInstanceInformation",
+        "ssmmessages:CreateControlChannel",
+        "ssmmessages:CreateDataChannel",
+        "ssmmessages:OpenControlChannel",
+        "ssmmessages:OpenDataChannel",
+      ]
+      Resource = "*"
+    }]
+  })
+}
+
+# These lists are complete. Rights that someone adds by hand show up in the next plan and are removed.
+resource "aws_iam_role_policies_exclusive" "web" {
+  role_name    = aws_iam_role.web.name
+  policy_names = [aws_iam_role_policy.web.name, aws_iam_role_policy.remote_login.name]
+}
+
+resource "aws_iam_role_policy_attachments_exclusive" "web" {
+  role_name   = aws_iam_role.web.name
+  policy_arns = []
 }
 
 resource "aws_iam_instance_profile" "web" {

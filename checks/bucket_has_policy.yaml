@@ -1,0 +1,14 @@
+metadata:
+  id: CKV2_KELIP_4
+  name: Every bucket has a policy
+  category: GENERAL_SECURITY
+definition:
+  and:
+    - cond_type: filter
+      attribute: resource_type
+      operator: within
+      value: [aws_s3_bucket]
+    - cond_type: connection
+      operator: exists
+      resource_types: [aws_s3_bucket]
+      connected_resource_types: [aws_s3_bucket_policy]

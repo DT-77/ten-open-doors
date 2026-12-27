@@ -17,18 +17,45 @@ SCANS = {v: cloud.load(f"scans/{v}.json") for v in cloud.VERSIONS}
 
 # file, what is there now, the mistake, words from the message that must appear
 MISTAKES = [
-    ("network.tf", "from_port         = 443", "from_port         = 80", "only through port 443"),
-    ("network.tf", 'description       = "Updates, Session Manager and the invoices"\n  cidr_ipv4         = "0.0.0.0/0"\n'
-     '  ip_protocol       = "tcp"\n  from_port         = 443\n  to_port           = 443',
-     'cidr_ipv4 = "0.0.0.0/0"\n  ip_protocol = "-1"', "only go out through port 443"),
+    ("firewall.tf", "from_port         = 443", "from_port         = 80", "only through port 443"),
+    ("website.tf", 'port     = 443\n  protocol = "HTTPS"', 'port     = 80\n  protocol = "HTTP"', "must be encrypted"),
+    ("server.tf", "associate_public_ip_address = false", "associate_public_ip_address = true", "servers directly"),
+    ("server.tf", "min_size                  = 2", "min_size                  = 1", "two servers"),
     ("access.tf", '["s3:GetObject", "s3:PutObject"]', '["s3:*"]', "nothing more"),
     ("access.tf", '["s3:GetObject", "s3:PutObject"]', '["s3:GetObject"]', "read and save invoices"),
     ("access.tf", '"arn:aws:s3:::${local.invoices}/*"', '"*"', "only use the invoices bucket"),
-    ("storage.tf", '"aws:SecureTransport" = "false"', '"aws:SecureTransport" = "true"', "not encrypted"),
+    ("access.tf", "policy_arns = []", 'policy_arns = ["arn:aws:iam::aws:policy/AdministratorAccess"]', "by hand must show"),
     ("logging.tf", "is_multi_region_trail         = true", "is_multi_region_trail         = false", "audit trail"),
     ("logging.tf", 'values = ["arn:aws:s3:::${local.invoices}/"]', 'values = ["arn:aws:s3:::other/"]', "opens an invoice"),
+    ("logging.tf", '"COMPLIANCE"', '"GOVERNANCE"', "delete the audit trail"),
+    ("alarms.tf", '"StopLogging", ', "", "most dangerous changes"),
+    ("alarms.tf", 'toset(["ap-southeast-1", "us-east-1"])', 'toset(["ap-southeast-1"])', "both regions"),
     ("main.tf", "default     = false", "default     = true", "disappear"),
 ]
+
+# Parts that someone could add later. The own rules in checks/ must notice them without knowing their names.
+NEW_PARTS = '''
+resource "aws_vpc_security_group_egress_rule" "new" {
+  security_group_id = aws_security_group.web.id
+  cidr_ipv4         = "0.0.0.0/0"
+  ip_protocol       = "tcp"
+  from_port         = 443
+  to_port           = 443
+}
+resource "aws_s3_bucket" "new" {
+  bucket = "kelip-new"
+}
+resource "aws_s3_bucket_policy" "new" {
+  bucket = aws_s3_bucket.invoices.id
+  policy = jsonencode({ Version = "2012-10-17", Statement = [
+    { Effect = "Allow", Principal = "*", Action = "s3:GetObject", Resource = "arn:aws:s3:::kelip-new/*" }] })
+}
+resource "aws_iam_role_policy" "new" {
+  role   = aws_iam_role.web.id
+  policy = jsonencode({ Version = "2012-10-17", Statement = [
+    { Effect = "Allow", Action = "s3:*", Resource = "arn:aws:s3:::kelip-new/*" }] })
+}
+'''
 
 
 class Ranking(unittest.TestCase):
@@ -61,15 +88,35 @@ class Scans(unittest.TestCase):
     def test_the_numbers_in_the_texts_are_the_real_ones(self):
         failed = cloud.count(SCANS, "before", "FAILED")
         accepted = cloud.count(SCANS, "after", "SKIPPED")
+        first, second = (len(SCANS[v]["second"]["findings"]) for v in cloud.VERSIONS)
         for name in ("README.md", "REPORT.md"):
             text = (cloud.ROOT / name).read_text(encoding="utf-8")
             self.assertIn(f"| {failed} | **0** |", text, name)
             self.assertIn(f"| 0 | **{accepted}** |", text, name)
+            self.assertIn(f"| {first} | **{second}, all decided before** |", text, name)
 
     def test_the_repair_closes_the_door_and_the_website_still_works(self):
-        access = cloud.load("scans/access.json")
-        self.assertEqual(set(access["before"].values()), {"yes"})
-        self.assertEqual({k for k, v in access["after"].items() if v == "yes"}, {"server_reads", "server_saves"})
+        access, nokey = cloud.load("scans/access.json"), cloud.load("scans/nokey.json")
+        self.assertEqual({k for k, v in access["before"].items() if v == "yes"},
+                         {"stranger_reads", "server_reads", "server_saves", "server_deletes", "server_makes_users"})
+        self.assertEqual({k for k, v in access["after"].items() if v == "yes"}, {"server_reads", "server_saves", "alarm"})
+        self.assertEqual(access["after"]["changes_noticed"], "3 of 3")
+        self.assertEqual((set(nokey["before"].values()), set(nokey["after"].values())), ({"yes"}, {"no"}))
+
+    def test_the_own_rules_find_the_mistakes_and_then_nothing(self):
+        broken = {f["check"] for f in SCANS["before"]["own"]["findings"]}
+        self.assertEqual(broken, {"CKV_KELIP_1", "CKV_KELIP_2", "CKV_KELIP_3"})
+        self.assertEqual(SCANS["after"]["own"]["findings"], [])
+
+    def test_the_own_rules_notice_new_parts(self):
+        with tempfile.TemporaryDirectory() as folder:
+            copy = Path(folder, "after")
+            shutil.copytree(cloud.ROOT / "after", copy, ignore=shutil.ignore_patterns(".terraform"))
+            (copy / "new.tf").write_text(NEW_PARTS, encoding="utf-8")
+            found = {(f["check"], f["resource"]) for f in cloud.own_rules(copy)["findings"]}
+        self.assertEqual(found, {
+            ("CKV_KELIP_1", "aws_vpc_security_group_egress_rule.new"), ("CKV_KELIP_2", "aws_s3_bucket_policy.new"),
+            ("CKV_KELIP_3", "aws_iam_role_policy.new"), ("CKV2_KELIP_4", "aws_s3_bucket.new")})
 
     def test_the_unsafe_version_only_accepts_the_example_account(self):
         text = (cloud.ROOT / "before/main.tf").read_text(encoding="utf-8")
@@ -79,7 +126,7 @@ class Scans(unittest.TestCase):
 @unittest.skipUnless((cloud.ROOT / "after/.terraform").exists(), "run terraform init in after/ first")
 class RulesNoticeMistakes(unittest.TestCase):
     def test_each_mistake(self):
-        with ThreadPoolExecutor(3) as pool:
+        with ThreadPoolExecutor(5) as pool:
             for mistake, output in zip(MISTAKES, pool.map(self.put_back, MISTAKES)):
                 with self.subTest(mistake=mistake[2]):
                     self.assertIn(mistake[3], output)

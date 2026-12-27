@@ -1,14 +1,46 @@
 {
  "scanner": "Checkov 3.4.15",
- "passed": 74,
+ "passed": 142,
  "findings": [
+  {
+   "check": "CKV_AWS_290",
+   "name": "Ensure IAM policies does not allow write access without constraints",
+   "resource": "aws_iam_role_policy.remote_login",
+   "file": "after/access.tf",
+   "result": "SKIPPED",
+   "reason": "Login channels have no name to point to. The same five rights are in the example from AWS."
+  },
+  {
+   "check": "CKV_AWS_355",
+   "name": "Ensure no IAM policies documents allow \"*\" as a statement's resource for restrictable actions",
+   "resource": "aws_iam_role_policy.remote_login",
+   "file": "after/access.tf",
+   "result": "SKIPPED",
+   "reason": "Login channels have no name to point to. The same five rights are in the example from AWS."
+  },
+  {
+   "check": "CKV_AWS_26",
+   "name": "Ensure all data stored in the SNS topic is encrypted",
+   "resource": "aws_sns_topic.alarm[\"ap-southeast-1\"]",
+   "file": "after/alarms.tf",
+   "result": "SKIPPED",
+   "reason": "The messages say who changed what, and hold no customer data. An own key costs money every month."
+  },
+  {
+   "check": "CKV_AWS_26",
+   "name": "Ensure all data stored in the SNS topic is encrypted",
+   "resource": "aws_sns_topic.alarm[\"us-east-1\"]",
+   "file": "after/alarms.tf",
+   "result": "SKIPPED",
+   "reason": "The messages say who changed what, and hold no customer data. An own key costs money every month."
+  },
   {
    "check": "CKV2_AWS_10",
    "name": "Ensure CloudTrail trails are integrated with CloudWatch Logs",
    "resource": "aws_cloudtrail.main",
    "file": "after/logging.tf",
    "result": "SKIPPED",
-   "reason": "Live alarms are the next step. They cost extra and need someone who reads them."
+   "reason": "The alarms in alarms.tf get the same events directly, without paying for a second copy of the logs."
   },
   {
    "check": "CKV_AWS_252",
@@ -16,7 +48,7 @@
    "resource": "aws_cloudtrail.main",
    "file": "after/logging.tf",
    "result": "SKIPPED",
-   "reason": "Nobody at this company watches messages at night. The trail is for looking back."
+   "reason": "A message for every log file would be noise. The alarms in alarms.tf only report dangerous changes."
   },
   {
    "check": "CKV_AWS_35",
@@ -25,6 +57,38 @@
    "file": "after/logging.tf",
    "result": "SKIPPED",
    "reason": "AWS already encrypts the logs. An own key costs money every month."
+  },
+  {
+   "check": "CKV2_AWS_62",
+   "name": "Ensure S3 buckets should have event notifications enabled",
+   "resource": "aws_s3_bucket.audit",
+   "file": "after/logging.tf",
+   "result": "SKIPPED",
+   "reason": "Nothing has to react when a log is saved."
+  },
+  {
+   "check": "CKV_AWS_144",
+   "name": "Ensure that S3 bucket has cross-region replication enabled",
+   "resource": "aws_s3_bucket.audit",
+   "file": "after/logging.tf",
+   "result": "SKIPPED",
+   "reason": "A second copy in another country costs money. One locked copy is enough for logs."
+  },
+  {
+   "check": "CKV_AWS_145",
+   "name": "Ensure that S3 buckets are encrypted with KMS by default",
+   "resource": "aws_s3_bucket.audit",
+   "file": "after/logging.tf",
+   "result": "SKIPPED",
+   "reason": "AWS already encrypts every new file. An own key costs money every month."
+  },
+  {
+   "check": "CKV_AWS_18",
+   "name": "Ensure the S3 bucket has access logging enabled",
+   "resource": "aws_s3_bucket.audit",
+   "file": "after/logging.tf",
+   "result": "SKIPPED",
+   "reason": "This is the bucket for logs. Logging the logs would never end."
   },
   {
    "check": "CKV2_AWS_62",
@@ -59,14 +123,6 @@
    "reason": "This is the bucket for logs. Logging the logs would never end."
   },
   {
-   "check": "CKV_AWS_126",
-   "name": "Ensure that detailed monitoring is enabled for EC2 instances",
-   "resource": "aws_instance.web",
-   "file": "after/server.tf",
-   "result": "SKIPPED",
-   "reason": "Measuring every minute costs extra. Every five minutes is enough for one small website."
-  },
-  {
    "check": "CKV2_AWS_62",
    "name": "Ensure S3 buckets should have event notifications enabled",
    "resource": "aws_s3_bucket.invoices",
@@ -97,6 +153,108 @@
    "file": "after/storage.tf",
    "result": "SKIPPED",
    "reason": "The audit trail in logging.tf already writes down every time an invoice is opened."
+  },
+  {
+   "check": "CKV2_AWS_28",
+   "name": "Ensure public facing ALB are protected by WAF",
+   "resource": "aws_lb.web",
+   "file": "after/website.tf",
+   "result": "SKIPPED",
+   "reason": "A web firewall costs extra every month. This page has no forms and no login to protect."
   }
- ]
+ ],
+ "own": {
+  "scanner": "Checkov 3.4.15",
+  "passed": 11,
+  "findings": []
+ },
+ "second": {
+  "scanner": "Trivy 0.77.0",
+  "findings": [
+   {
+    "check": "AWS-0095",
+    "name": "Unencrypted SNS topic.",
+    "severity": "HIGH",
+    "resource": "aws_sns_topic.alarm[\"ap-southeast-1\"]",
+    "file": "after/alarms.tf"
+   },
+   {
+    "check": "AWS-0095",
+    "name": "Unencrypted SNS topic.",
+    "severity": "HIGH",
+    "resource": "aws_sns_topic.alarm[\"us-east-1\"]",
+    "file": "after/alarms.tf"
+   },
+   {
+    "check": "AWS-0015",
+    "name": "CloudTrail should use Customer managed keys to encrypt the logs",
+    "severity": "HIGH",
+    "resource": "aws_cloudtrail.main",
+    "file": "after/logging.tf"
+   },
+   {
+    "check": "AWS-0162",
+    "name": "CloudTrail logs should be stored in S3 and also sent to CloudWatch Logs",
+    "severity": "LOW",
+    "resource": "aws_cloudtrail.main",
+    "file": "after/logging.tf"
+   },
+   {
+    "check": "AWS-0089",
+    "name": "S3 Bucket Logging",
+    "severity": "LOW",
+    "resource": "aws_s3_bucket.audit",
+    "file": "after/logging.tf"
+   },
+   {
+    "check": "AWS-0132",
+    "name": "S3 encryption should use Customer Managed Keys",
+    "severity": "HIGH",
+    "resource": "aws_s3_bucket.audit",
+    "file": "after/logging.tf"
+   },
+   {
+    "check": "AWS-0163",
+    "name": "You should enable bucket access logging on the CloudTrail S3 bucket.",
+    "severity": "LOW",
+    "resource": "aws_s3_bucket.audit",
+    "file": "after/logging.tf"
+   },
+   {
+    "check": "AWS-0089",
+    "name": "S3 Bucket Logging",
+    "severity": "LOW",
+    "resource": "aws_s3_bucket.logs",
+    "file": "after/logging.tf"
+   },
+   {
+    "check": "AWS-0132",
+    "name": "S3 encryption should use Customer Managed Keys",
+    "severity": "HIGH",
+    "resource": "aws_s3_bucket.logs",
+    "file": "after/logging.tf"
+   },
+   {
+    "check": "AWS-0089",
+    "name": "S3 Bucket Logging",
+    "severity": "LOW",
+    "resource": "aws_s3_bucket.invoices",
+    "file": "after/storage.tf"
+   },
+   {
+    "check": "AWS-0132",
+    "name": "S3 encryption should use Customer Managed Keys",
+    "severity": "HIGH",
+    "resource": "aws_s3_bucket.invoices",
+    "file": "after/storage.tf"
+   },
+   {
+    "check": "AWS-0053",
+    "name": "Load balancer is exposed to the internet.",
+    "severity": "HIGH",
+    "resource": "aws_lb.web",
+    "file": "after/website.tf"
+   }
+  ]
+ }
 }

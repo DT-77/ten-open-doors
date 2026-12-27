@@ -23,6 +23,12 @@ jobs:
         with:
           terraform_version: 1.17.3
           terraform_wrapper: false
+      - name: Get Trivy 0.77.0 and check its fingerprint
+        run: |
+          mkdir -p .tools
+          curl -sSfL -o trivy.tar.gz https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
+          echo "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tar.gz" | sha256sum -c
+          tar -xzf trivy.tar.gz -C .tools trivy && rm trivy.tar.gz
       - run: terraform fmt -check -recursive
       - run: terraform -chdir=before init -input=false -lockfile=readonly && terraform -chdir=before validate
       - run: terraform -chdir=after init -input=false -lockfile=readonly && terraform -chdir=after validate

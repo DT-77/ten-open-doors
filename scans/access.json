@@ -1,5 +1,8 @@
 {
  "before": {
+  "changes_noticed": "1 of 3",
+  "log_deleted": "there is no log",
+  "alarm": "there is no alarm",
   "stranger_reads": "yes",
   "server_reads": "yes",
   "server_saves": "yes",
@@ -7,6 +10,9 @@
   "server_makes_users": "yes"
  },
  "after": {
+  "changes_noticed": "3 of 3",
+  "log_deleted": "no",
+  "alarm": "yes",
   "stranger_reads": "no",
   "server_reads": "yes",
   "server_saves": "yes",
