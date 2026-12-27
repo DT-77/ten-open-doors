@@ -2,7 +2,7 @@
 
 A small company puts its website and its customer invoices in the cloud, and makes ten well-known mistakes. This project finds them, decides what to fix first, repairs them in Terraform and scans again.
 
-**Try the doors yourself:** open [docs/index.html](docs/index.html) on your computer. Open and close them, choose an attacker, and see what that person still gets.
+**Try the doors yourself:** [dt-77.github.io/ten-open-doors](https://dt-77.github.io/ten-open-doors/). Open and close them, choose an attacker, and see what that person still gets.
 
 ![Before: anyone can open the invoices and the server may do everything. After: visitors only reach a load balancer, two hidden servers use closed invoices, and the audit trail is locked](docs/before-after.svg)
 
