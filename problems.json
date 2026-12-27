@@ -65,6 +65,13 @@
   }
  ],
  "exceptions": ["CKV_AWS_18", "CKV_AWS_126", "CKV_AWS_144", "CKV_AWS_145", "CKV2_AWS_62"],
+ "access_rows": [
+  ["Can a stranger with another AWS account open an invoice?", "stranger_reads"],
+  ["Can the web server read an invoice?", "server_reads"],
+  ["Can the web server save an invoice?", "server_saves"],
+  ["Can the web server delete an invoice?", "server_deletes"],
+  ["Can the web server make new users for the account?", "server_makes_users"]
+ ],
  "practice_rows": [
   ["Parts that were built", "built"],
   ["Does a second look find nothing to change?", "stable"],

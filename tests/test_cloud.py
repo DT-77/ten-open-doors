@@ -66,6 +66,11 @@ class Scans(unittest.TestCase):
             self.assertIn(f"| {failed} | **0** |", text, name)
             self.assertIn(f"| 0 | **{accepted}** |", text, name)
 
+    def test_the_repair_closes_the_door_and_the_website_still_works(self):
+        access = cloud.load("scans/access.json")
+        self.assertEqual(set(access["before"].values()), {"yes"})
+        self.assertEqual({k for k, v in access["after"].items() if v == "yes"}, {"server_reads", "server_saves"})
+
     def test_the_unsafe_version_only_accepts_the_example_account(self):
         text = (cloud.ROOT / "before/main.tf").read_text(encoding="utf-8")
         self.assertIn(f'allowed_account_ids = ["{cloud.ACCOUNT}"]', text)

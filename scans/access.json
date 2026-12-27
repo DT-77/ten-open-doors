@@ -1,0 +1,16 @@
+{
+ "before": {
+  "stranger_reads": "yes",
+  "server_reads": "yes",
+  "server_saves": "yes",
+  "server_deletes": "yes",
+  "server_makes_users": "yes"
+ },
+ "after": {
+  "stranger_reads": "no",
+  "server_reads": "yes",
+  "server_saves": "yes",
+  "server_deletes": "no",
+  "server_makes_users": "no"
+ }
+}

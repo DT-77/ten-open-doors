@@ -9,6 +9,9 @@
 | Problems the scanner reports | 30 | **0** |
 | Exceptions with a written reason | 0 | **12** |
 | Mistakes the scanner missed | 3 | **0** |
+| Can a stranger open an invoice? | yes | **no** |
+| Can the web server make new users? | yes | **no** |
+| Can the website read and save invoices? | yes | **yes** |
 
 ## The three that could not wait
 
@@ -32,7 +35,8 @@ All twelve are in [what is left](results/3-what-is-left.md).
 
 ## What we don't know yet
 
-- The setup was scanned, and built on a pretend cloud. It has not run in a real AWS account.
+- The setup was scanned, and tried on two stand-ins for AWS on our own computer. It has not run in a real AWS account.
+- The stranger in our test had a different AWS account. Someone without any account could not be tried there.
 - A scan reads the plan. It does not see what someone changes by hand later.
 - The website itself was not part of this.
 

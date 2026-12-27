@@ -9,7 +9,22 @@
 
 Of the 30 problems, 25 are repaired and 5 are accepted. The other 7 exceptions belong to parts that are new, mostly the logs.
 
-## On the pretend cloud
+## Who can get in
+
+Both versions were built on [LocalStack](https://www.localstack.cloud), a stand-in for AWS that checks access rules. Then a stranger and the web server tried these things:
+
+| | Before | After |
+|---|---|---|
+| Can a stranger with another AWS account open an invoice? | yes | no |
+| Can the web server read an invoice? | yes | yes |
+| Can the web server save an invoice? | yes | yes |
+| Can the web server delete an invoice? | yes | no |
+| Can the web server make new users for the account? | yes | no |
+
+- **Checked first:** the stranger must get in when the bucket is public, and stay out when it is private. Otherwise the test stops, because a refusal would prove nothing.
+- **Not covered:** LocalStack lets in everybody who has no key at all, and it ignores two of the repairs: "block public access" and "only encrypted connections". Those were checked in the code, but not tried.
+
+## Building and deleting
 
 Both versions were built and deleted on [Moto](https://github.com/getmoto/moto), a program that pretends to be AWS on your own computer.
 

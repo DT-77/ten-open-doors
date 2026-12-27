@@ -109,7 +109,7 @@ def count(scans, version, result):
     return sum(f["result"] == result for f in scans[version]["findings"])
 
 
-def write_reports(scans, data, practice):
+def write_reports(scans, data, practice, access):
     before = [f for f in scans["before"]["findings"] if f["result"] == "FAILED"]
     accepted = [f for f in scans["after"]["findings"] if f["result"] == "SKIPPED"]
     groups = group(before, data)
@@ -146,7 +146,17 @@ def write_reports(scans, data, practice):
            f"| Mistakes the scanner missed | {sum(bool(p.get('by_hand')) for p in problems)} | 0 |", "",
            f"Of the {len(before)} problems, {len(before) - len(kept)} are repaired and {len(kept)} are accepted. "
            f"The other {len(accepted) - len(kept)} exceptions belong to parts that are new, mostly the logs.", "",
-           "## On the pretend cloud", "",
+           "## Who can get in", "",
+           "Both versions were built on [LocalStack](https://www.localstack.cloud), a stand-in for AWS "
+           "that checks access rules. Then a stranger and the web server tried these things:", "",
+           "| | Before | After |", "|---|---|---|"]
+    for label, key in data["access_rows"]:
+        out.append(f"| {label} | {access['before'][key]} | {access['after'][key]} |")
+    out += ["", "- **Checked first:** the stranger must get in when the bucket is public, and stay out when it is private. "
+            "Otherwise the test stops, because a refusal would prove nothing.",
+            "- **Not covered:** LocalStack lets in everybody who has no key at all, and it ignores two of the repairs: "
+            "\"block public access\" and \"only encrypted connections\". Those were checked in the code, but not tried.", "",
+            "## Building and deleting", "",
            "Both versions were built and deleted on [Moto](https://github.com/getmoto/moto), "
            "a program that pretends to be AWS on your own computer.", "",
            "| | Before | After |", "|---|---|---|"]
@@ -280,7 +290,8 @@ def main():
         saved = {v: load(f"scans/{v}.json") for v in VERSIONS}
         if command == "check" and scan_both() != saved:
             sys.exit("The code and the saved scans do not match. Run: python cloud.py scan")
-        pages = write_reports(saved, load("problems.json"), load("scans/practice.json"))
+        pages = write_reports(saved, load("problems.json"), load("scans/practice.json"),
+                              load("scans/access.json"))
         for name, text in pages.items():
             path = ROOT / "results" / name
             if command == "report":
