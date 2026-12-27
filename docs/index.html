@@ -144,8 +144,320 @@
   <p class="hidden" role="status" id="status"></p>
 </div>
 
-<script src="doors.js"></script>
-<script src="attack.js"></script>
+<script>
+// Filled in by "python cloud.py report", from problems.json, cases.json and docs/attack.js. Change those instead.
+// START
+const DOORS = [
+ {
+  "id": "public-invoices",
+  "short": "Public invoices",
+  "title": "Anyone can open the customer invoices",
+  "damage": 3,
+  "why": "It needs no password and no skill, only the address of a file.",
+  "fix": "The rule that lets everyone in is gone, and AWS now refuses any new rule that would.",
+  "before": [
+   "storage.tf",
+   "Principal = \"*\""
+  ],
+  "after": [
+   "storage.tf",
+   "block_public_policy = true"
+  ],
+  "cases": [
+   {
+    "name": "Crawfort",
+    "what": "During a hurried move, the storage with identity cards and payslips was open to the internet for a week. The data was later for sale.",
+    "source": "https://www.pdpc.gov.sg/-/media/files/pdpc/pdf-files/commissions-decisions/decision---crawfort-pte-ltd---070622.pdf"
+   },
+   {
+    "name": "SpeeDoc",
+    "what": "The storage was set up wrongly, so anyone could have opened names, phone numbers and some test results.",
+    "source": "https://www.pdpc.gov.sg/organisations/regulations-decisions/enforcement-decisions/voluntary-undertaking-by-speedoc-pte-ltd"
+   }
+  ]
+ },
+ {
+  "id": "key-in-code",
+  "short": "Key in the code",
+  "title": "A key to the invoices lies in the code",
+  "damage": 3,
+  "why": "The key works from anywhere and never expires. Code gets copied to laptops, old employees and GitHub. In the real cases, this happened most.",
+  "fix": "There is no key any more. AWS gives the servers a new one every few hours, and it only works on our own road to the storage. A new user or key sets off the alarm.",
+  "before": [
+   "server.tf",
+   "AWS_SECRET_ACCESS_KEY=${aws_iam_access_key.website.secret}"
+  ],
+  "after": [
+   "access.tf",
+   "Condition = { StringEquals = { \"aws:SourceVpce\" = aws_vpc_endpoint.storage.id } }"
+  ],
+  "cases": [
+   {
+    "name": "MyRepublic",
+    "what": "A key to the storage with copies of identity cards was in the code of the website, and a page with technical information showed it.",
+    "source": "https://pdpc.gov.sg/-/media/Files/PDPC/PDF-Files/Commissions-Decisions/Decision---MyRepublic-Ltd---05082022.pdf"
+   },
+   {
+    "name": "RedMart",
+    "what": "Someone took over a GitHub account and found a powerful key in the code. It led to a second key, and that one could make new servers.",
+    "source": "https://www.pdpc.gov.sg/-/media/Files/PDPC/PDF-Files/Commissions-Decisions/Decision---RedMart-Limited---28102022.pdf"
+   },
+   {
+    "name": "E-Commerce Enablers (ShopBack)",
+    "what": "A key that could do everything was saved in the code. It was taken out two days later, but stayed visible in the history and kept working for 15 months.",
+    "source": "https://www.pdpc.gov.sg/-/media/Files/PDPC/PDF-Files/Commissions-Decisions/Decision---Ecommerce-Enablers.pdf"
+   },
+   {
+    "name": "Sendtech",
+    "what": "A key from 2015 was never changed, and former developers could still have it in their copy of the code. With it, someone got the rights of an administrator.",
+    "source": "https://www.pdpc.gov.sg/-/media/Files/PDPC/PDF-Files/Commissions-Decisions/Decision---Sendtech-Pte-Ltd---220721.pdf"
+   },
+   {
+    "name": "Commeasure (RedDoorz)",
+    "what": "A key to the live customer database was inside an old Android app that everyone could download.",
+    "source": "https://www.pdpc.gov.sg/-/media/Files/PDPC/PDF-Files/Commissions-Decisions/Decision---Commeasure-Pte-Ltd---15092021.pdf"
+   }
+  ]
+ },
+ {
+  "id": "admin-server",
+  "short": "Server may do everything",
+  "title": "The web server may do everything in the account",
+  "damage": 3,
+  "why": "One mistake on the website and the whole account is lost. It goes before the next one, because it makes every other mistake on the server smaller.",
+  "fix": "The servers may read and save invoices, and use remote login. Nothing else. Rights that someone adds by hand show up in the next plan.",
+  "before": [
+   "access.tf",
+   "Action = \"*\""
+  ],
+  "after": [
+   "access.tf",
+   "Action = [\"s3:GetObject\", \"s3:PutObject\"]"
+  ],
+  "cases": [
+   {
+    "name": "RedMart",
+    "what": "Someone took over a GitHub account and found a powerful key in the code. It led to a second key, and that one could make new servers.",
+    "source": "https://www.pdpc.gov.sg/-/media/Files/PDPC/PDF-Files/Commissions-Decisions/Decision---RedMart-Limited---28102022.pdf"
+   },
+   {
+    "name": "E-Commerce Enablers (ShopBack)",
+    "what": "A key that could do everything was saved in the code. It was taken out two days later, but stayed visible in the history and kept working for 15 months.",
+    "source": "https://www.pdpc.gov.sg/-/media/Files/PDPC/PDF-Files/Commissions-Decisions/Decision---Ecommerce-Enablers.pdf"
+   },
+   {
+    "name": "Sendtech",
+    "what": "A key from 2015 was never changed, and former developers could still have it in their copy of the code. With it, someone got the rights of an administrator.",
+    "source": "https://www.pdpc.gov.sg/-/media/Files/PDPC/PDF-Files/Commissions-Decisions/Decision---Sendtech-Pte-Ltd---220721.pdf"
+   }
+  ]
+ },
+ {
+  "id": "easy-keys",
+  "short": "Easy server keys",
+  "title": "The server gives its keys to a simple request",
+  "damage": 3,
+  "why": "A website that can be tricked into opening an address gives away the keys of the server. With problem 3, those keys open everything.",
+  "fix": "The keys now need a token first (IMDSv2), and the answer can't leave the server. A key that is stolen anyway doesn't work anywhere else.",
+  "before": [
+   "server.tf",
+   "http_tokens = \"optional\""
+  ],
+  "after": [
+   "server.tf",
+   "http_tokens = \"required\""
+  ],
+  "cases": []
+ },
+ {
+  "id": "open-login",
+  "short": "Open remote login",
+  "title": "Remote login is open to the whole internet",
+  "damage": 2,
+  "why": "Everyone can knock on this door, all day. They still need a key or a weakness in the login program.",
+  "fix": "The door is gone, and the servers have no public address any more. Login goes through AWS Session Manager, over a private road.",
+  "before": [
+   "network.tf",
+   "from_port = 22"
+  ],
+  "after": [
+   "server.tf",
+   "associate_public_ip_address = false"
+  ],
+  "cases": [
+   {
+    "name": "People Central",
+    "what": "Remote login to the cloud servers was open to the whole internet, without a second step. The website also had weak spots. Databases were deleted, and data was for sale.",
+    "source": "https://www.pdpc.gov.sg/organisations/regulations-decisions/enforcement-decisions/breach-of-the-protection-obligation-by-people-central-pte-ltd"
+   }
+  ]
+ },
+ {
+  "id": "readable-traffic",
+  "short": "No encryption",
+  "title": "Pages and files travel without encryption",
+  "damage": 2,
+  "why": "Someone on the same network, such as public Wi-Fi, can read along.",
+  "fix": "The website only answers on port 443, the way to the servers is encrypted too, and the buckets refuse connections without encryption.",
+  "before": [
+   "network.tf",
+   "from_port = 80"
+  ],
+  "after": [
+   "website.tf",
+   "protocol = \"HTTPS\""
+  ],
+  "cases": []
+ },
+ {
+  "id": "no-logs",
+  "short": "No logs",
+  "title": "Nobody would know that something happened",
+  "damage": 3,
+  "why": "It lets nobody in. But after an attack, nobody can say what was taken.",
+  "fix": "A trail writes down every change in the account and every invoice that is opened. For 30 days nobody can delete it, not even the owner. Dangerous changes and strange behaviour send a message.",
+  "before": [
+   "",
+   ""
+  ],
+  "after": [
+   "logging.tf",
+   "mode = \"COMPLIANCE\""
+  ],
+  "cases": []
+ },
+ {
+  "id": "no-way-back",
+  "short": "No way back",
+  "title": "A deleted invoice is gone for good",
+  "damage": 3,
+  "why": "One wrong click or one attacker is enough to lose the invoices.",
+  "fix": "Old versions are kept for 90 days, then cleaned up.",
+  "before": [
+   "",
+   ""
+  ],
+  "after": [
+   "storage.tf",
+   "noncurrent_days = 90"
+  ],
+  "cases": []
+ },
+ {
+  "id": "everything-out",
+  "short": "Everything may leave",
+  "title": "The server may send anything to anywhere",
+  "damage": 2,
+  "why": "It lets nobody in, but makes it easy to carry data out.",
+  "fix": "The servers can't reach the internet at all. They only reach the invoices, the updates of Amazon Linux and remote login, over private roads.",
+  "before": [
+   "network.tf",
+   "ip_protocol = \"-1\""
+  ],
+  "after": [
+   "network.tf",
+   "service_name = \"com.amazonaws.ap-southeast-1.s3\""
+  ],
+  "cases": []
+ },
+ {
+  "id": "loose-defaults",
+  "short": "Loose settings",
+  "title": "Loose standard settings",
+  "damage": 1,
+  "why": "Nothing uses them today, and the unencrypted disk holds no invoices. They are traps for whoever adds the next server.",
+  "fix": "New servers get no public address by themselves, the default group lets nothing through, and the disk is encrypted. That costs nothing extra.",
+  "before": [
+   "server.tf",
+   "encrypted = false"
+  ],
+  "after": [
+   "server.tf",
+   "encrypted = true"
+  ],
+  "cases": []
+ }
+];
+
+// What does an attacker get, with these doors open? No page needed, so it can be tested alone.
+// The answers were compared with the real tests on the stand-ins for AWS: see tests/attack.test.js.
+
+const ATTACKERS = [
+  { id: "stranger", name: "A stranger", about: "Only has the internet." },
+  { id: "code", name: "Someone who saw the code", about: "A former developer, or a thief with a copy." },
+  { id: "trick", name: "Someone who tricks the website", about: "Makes the server open an address of their choice." },
+  { id: "server", name: "Someone inside the server", about: "Has taken over the web server itself." },
+];
+
+const GOALS = [
+  { id: "read", name: "Read the invoices" },
+  { id: "lose", name: "Destroy the invoices" },
+  { id: "account", name: "Take over the account" },
+  { id: "carry", name: "Carry the data out" },
+  { id: "listen", name: "Listen in on the way" },
+  { id: "unseen", name: "Stay unnoticed" },
+];
+
+// open: a Set with the ids of the open doors. who: the id of an attacker.
+// Every answer is "yes", "maybe" or "no", with the reason.
+function attack(open, who) {
+  const inside = who === "server";
+  // The simple request also shows the start script of the server, and the key is in there.
+  const codeKey = open.has("key-in-code") && (who === "code" || inside || (who === "trick" && open.has("easy-keys")));
+  const serverKey = who === "trick" && open.has("easy-keys");
+  const boss = (inside || serverKey) && open.has("admin-server");
+  const guessing = !inside && open.has("open-login");
+  const got = {};
+  const say = (goal, answer, why) => { got[goal] = { answer, why }; };
+
+  if (open.has("public-invoices")) say("read", "yes", "They only need the address of a file.");
+  else if (codeKey) say("read", "yes", "The key in the code opens the storage.");
+  else if (serverKey) say("read", "yes", "The server hands over its key, and that key opens the storage.");
+  else if (inside) say("read", "yes", "The website has to read invoices, so whoever controls it can too.");
+  else if (guessing) say("read", "maybe", "Only if they guess or steal the login of the server.");
+  else say("read", "no", "The storage is closed, and there is no key to find.");
+
+  if (boss) say("lose", "yes", "They may delete everything, old versions too.");
+  else if ((codeKey || serverKey || inside) && open.has("no-way-back")) say("lose", "yes", "They write over an invoice, and there is no older version.");
+  else if (guessing && (open.has("no-way-back") || open.has("admin-server"))) say("lose", "maybe", "Only if they get into the server first.");
+  else if (codeKey || serverKey || inside) say("lose", "no", "They can write over an invoice, but the old version comes back.");
+  else say("lose", "no", "They have no key that can change anything.");
+
+  if (boss) say("account", "yes", "The server may do everything, so now they may too.");
+  else if (guessing && open.has("admin-server")) say("account", "maybe", "Only if they get into the server first. Then everything is theirs.");
+  else if (inside || serverKey) say("account", "no", "The server may only read and save invoices.");
+  else say("account", "no", "Nothing they have gives rights in the account.");
+
+  if (got.read.answer === "no") say("carry", "no", "There is nothing to carry.");
+  else if (got.read.answer === "maybe") say("carry", "maybe", "Only if they get in first.");
+  else if (!inside || open.has("public-invoices") || codeKey) say("carry", "yes", "They download the files straight from the storage.");
+  else if (open.has("everything-out")) say("carry", "yes", "The server may send anything to anywhere.");
+  else say("carry", "maybe", "Only slowly, hidden in name lookups. GuardDuty looks for that.");
+
+  if (open.has("readable-traffic")) say("listen", "yes", "On the same Wi-Fi as a visitor, they can read along.");
+  else say("listen", "no", "Everything on the way is encrypted.");
+
+  if (open.has("no-logs")) say("unseen", "yes", "Nothing is written down. Nobody would ever know.");
+  else say("unseen", "no", "Every opened invoice is written down, and nobody can delete that for 30 days.");
+  return got;
+}
+
+// The challenge: with only four doors closed, nobody outside reads the invoices, and nobody gets the account.
+const MAY_CLOSE = 4;
+
+function broken(open) {
+  const wins = [];
+  for (const who of ATTACKERS) {
+    const got = attack(open, who.id);
+    if (who.id !== "server" && got.read.answer === "yes") wins.push({ who, goal: "read", why: got.read.why });
+    if (got.account.answer === "yes") wins.push({ who, goal: "account", why: got.account.why });
+  }
+  return wins;
+}
+
+if (typeof module !== "undefined") module.exports = { ATTACKERS, GOALS, MAY_CLOSE, attack, broken };
+// END
+</script>
 <script>
   const $ = (id) => document.getElementById(id);
   const make = (tag, text, name) => { const el = document.createElement(tag); if (text) el.textContent = text; if (name) el.className = name; return el; };

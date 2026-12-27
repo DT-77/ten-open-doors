@@ -246,17 +246,21 @@ def write_reports(scans, data, practice, access, nokey, cases):
     out += ["", "## What an attacker could still try", "", *(f"- {line}" for line in data["still_possible"]), ""]
     pages["3-what-is-left.md"] = "\n".join(out)
     pages["4-real-cases.md"] = "\n".join(real_cases(problems, cases))
-    pages["../docs/doors.js"] = doors_for_the_page(problems, cases)
+    pages["../docs/index.html"] = interactive_page(problems, cases)
     return pages
 
 
-def doors_for_the_page(problems, cases):
-    """The same texts for the interactive page in docs/, in the same order."""
+def interactive_page(problems, cases):
+    """The page in docs/ with the same texts in the same order, all in one file so that it opens anywhere."""
     doors = [{"id": p["id"], "short": p["short"], "title": p["title"], "damage": p["damage"], "why": p["why"], "fix": p["fix"],
               "before": p["code_before"], "after": p["code_after"],
               "cases": [{k: c[k] for k in ("name", "what", "source")} for c in cases if p["id"] in c["doors"]]}
              for p in problems]
-    return "// Written by cloud.py report. Change problems.json or cases.json instead.\nconst DOORS = " + as_text(doors)[:-1] + ";\n"
+    page = (ROOT / "docs/index.html").read_text(encoding="utf-8")
+    start, end = "// START\n", "// END\n"
+    data = as_text(doors)[:-1].replace("</", "<\\/")
+    return (page.split(start)[0] + start + f"const DOORS = {data};\n\n"
+            + (ROOT / "docs/attack.js").read_text(encoding="utf-8") + end + page.split(end)[1])
 
 
 def real_cases(problems, cases):
