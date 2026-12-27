@@ -1,6 +1,6 @@
 {
  "scanner": "Checkov 3.4.15",
- "passed": 33,
+ "passed": 44,
  "findings": [
   {
    "check": "CKV2_AWS_40",
@@ -70,6 +70,22 @@
    "check": "CKV_AWS_63",
    "name": "Ensure no IAM policies documents allow \"*\" as a statement's actions",
    "resource": "aws_iam_role_policy.web",
+   "file": "before/access.tf",
+   "result": "FAILED",
+   "reason": ""
+  },
+  {
+   "check": "CKV_AWS_273",
+   "name": "Ensure access is controlled through SSO and not AWS IAM defined users",
+   "resource": "aws_iam_user.website",
+   "file": "before/access.tf",
+   "result": "FAILED",
+   "reason": ""
+  },
+  {
+   "check": "CKV_AWS_40",
+   "name": "Ensure IAM policies are attached only to groups or roles (Reducing access management complexity may in-turn reduce opportunity for a principal to inadvertently receive or retain excessive privileges.)",
+   "resource": "aws_iam_user_policy.website",
    "file": "before/access.tf",
    "result": "FAILED",
    "reason": ""
@@ -248,6 +264,14 @@
   "passed": 1,
   "findings": [
    {
+    "check": "CKV_KELIP_5",
+    "name": "Nobody gets a key that never expires",
+    "resource": "aws_iam_access_key.website",
+    "file": "before/access.tf",
+    "result": "FAILED",
+    "reason": ""
+   },
+   {
     "check": "CKV_KELIP_3",
     "name": "No role gets every right of a service",
     "resource": "aws_iam_role_policy.web",
@@ -276,6 +300,13 @@
  "second": {
   "scanner": "Trivy 0.77.0",
   "findings": [
+   {
+    "check": "AWS-0143",
+    "name": "IAM policies should not be granted directly to users.",
+    "severity": "LOW",
+    "resource": "aws_iam_user.website",
+    "file": "before/access.tf"
+   },
    {
     "check": "AWS-0164",
     "name": "Instances in a subnet should not receive a public IP address by default.",

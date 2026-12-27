@@ -12,6 +12,7 @@ resource "aws_iam_role" "web" {
 }
 
 # Only what the website needs: read and save invoices. It can't delete them.
+# There is no key in the code. AWS gives the server a new one every few hours, and it only works on our own road.
 resource "aws_iam_role_policy" "web" {
   name = "web-server"
   role = aws_iam_role.web.id
@@ -19,9 +20,10 @@ resource "aws_iam_role_policy" "web" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Effect   = "Allow"
-      Action   = ["s3:GetObject", "s3:PutObject"]
-      Resource = "arn:aws:s3:::${local.invoices}/*"
+      Effect    = "Allow"
+      Action    = ["s3:GetObject", "s3:PutObject"]
+      Resource  = "arn:aws:s3:::${local.invoices}/*"
+      Condition = { StringEquals = { "aws:SourceVpce" = aws_vpc_endpoint.storage.id } }
     }]
   })
 }

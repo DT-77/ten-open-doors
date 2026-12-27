@@ -7,8 +7,10 @@ LocalStack is a stand-in for AWS on this computer. Its answers were checked on a
   but it lets in everybody without a key, and it ignores "block public access" and "only encrypted".
 So the stranger here is someone with a different AWS account. nokey.py answers the rest.
 """
+import base64
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -68,6 +70,7 @@ class LocalStack:
                 "AWS_EC2_METADATA_DISABLED": "true", "AWS_ENDPOINT_URL": f"https://{HOST}:{self.port}",
                 # Everything else goes to a closed door, so the real AWS can't be reached.
                 "HTTPS_PROXY": "http://127.0.0.1:9", "NO_PROXY": HOST,
+                "TF_VAR_guardduty": "false",  # LocalStack does not have it
                 "TF_IN_AUTOMATION": "true", "CHECKPOINT_DISABLE": "true"}
 
     def client(self, service, key=cloud.ACCOUNT, secret="practice", token=None):
@@ -136,6 +139,55 @@ def delete_a_log(stack):
     return allowed(s3.delete_object, **log, VersionId=version, BypassGovernanceRetention=True)
 
 
+def key_in_code(stack):
+    """Look through the start scripts of all servers, like a thief who got hold of the code."""
+    ec2 = stack.client("ec2")
+    servers = [i["InstanceId"] for r in ec2.describe_instances()["Reservations"] for i in r["Instances"]]
+    scripts = [ec2.describe_instance_attribute(InstanceId=i, Attribute="userData")["UserData"].get("Value", "") for i in servers]
+    for template in ec2.describe_launch_templates()["LaunchTemplates"]:
+        for v in ec2.describe_launch_template_versions(LaunchTemplateId=template["LaunchTemplateId"])["LaunchTemplateVersions"]:
+            scripts.append(v["LaunchTemplateData"].get("UserData", ""))
+    if not any(scripts):
+        sys.exit("There are no start scripts to look through, so this test proves nothing.")
+    text = "\n".join(base64.b64decode(s).decode() for s in scripts)
+    found = re.search(r"AWS_ACCESS_KEY_ID=(\S+)\s+AWS_SECRET_ACCESS_KEY=(\S+)", text)
+    return found.groups() if found else None
+
+
+def copy_on_the_road(stack):
+    """LocalStack has no private road. So copy the server's role without that one condition, to see that the rest works.
+    It has to be a copy, because LocalStack remembers its first answer for a role."""
+    iam = stack.client("iam")
+    iam.create_role(RoleName="kelip-web-copy", AssumeRolePolicyDocument=rules(
+        {"Effect": "Allow", "Principal": {"Service": "ec2.amazonaws.com"}, "Action": "sts:AssumeRole"}))
+    for name in iam.list_role_policies(RoleName="kelip-web")["PolicyNames"]:
+        policy = iam.get_role_policy(RoleName="kelip-web", PolicyName=name)["PolicyDocument"]
+        for statement in policy["Statement"]:
+            if "aws:SourceVpce" in statement.get("Condition", {}).get("StringEquals", {}):
+                del statement["Condition"]
+        iam.put_role_policy(RoleName="kelip-web-copy", PolicyName=name, PolicyDocument=json.dumps(policy))
+    return "kelip-web-copy"
+
+
+def act_as(stack, tester, role):
+    """Become the web server. Its rights stay the same, only "who may be the server" changes for this test."""
+    stack.client("iam").update_assume_role_policy(RoleName=role, PolicyDocument=rules(
+        {"Effect": "Allow", "Principal": {"AWS": f"arn:aws:iam::{cloud.ACCOUNT}:user/tester"}, "Action": "sts:AssumeRole"}))
+    keys = stack.client("sts", *tester).assume_role(
+        RoleArn=f"arn:aws:iam::{cloud.ACCOUNT}:role/{role}", RoleSessionName="test")["Credentials"]
+    return [keys["AccessKeyId"], keys["SecretAccessKey"], keys["SessionToken"]]
+
+
+def bring_back(stack, invoice, text):
+    """Is the old text still there after someone wrote over it?"""
+    s3 = stack.client("s3")
+    versions = s3.list_object_versions(Bucket=invoice["Bucket"], Prefix=invoice["Key"])["Versions"]
+    texts = [s3.get_object(**invoice, VersionId=v["VersionId"])["Body"].read() for v in versions]
+    if s3.get_object(**invoice)["Body"].read() == text:
+        sys.exit("The invoice was not overwritten, so this test proves nothing.")
+    return "yes" if text in texts else "no"
+
+
 def listen(stack, topic):
     """Subscribe to one alarm. Returns a function that says which events it reported since the last time."""
     sqs = stack.client("sqs")
@@ -149,30 +201,42 @@ def listen(stack, topic):
         names = set()
         for _ in range(3):
             for m in sqs.receive_message(QueueUrl=queue, WaitTimeSeconds=2, MaxNumberOfMessages=10).get("Messages", []):
-                names.add(json.loads(json.loads(m["Body"])["Message"])["detail"]["eventName"])
+                detail = json.loads(json.loads(m["Body"])["Message"])["detail"]
+                names.add(detail.get("test") or detail["eventName"])
                 sqs.delete_message(QueueUrl=queue, ReceiptHandle=m["ReceiptHandle"])
         return names
     return heard
 
 
 def ring(stack):
-    """Send events the way CloudTrail would: a harmless one, a dangerous one, and one about a silenced alarm."""
+    """Send events the way AWS would: harmless ones, dangerous ones, strange ones, and one about a silenced alarm."""
     events = stack.client("events")
     alarm, guard = listen(stack, "kelip-alarm"), listen(stack, "kelip-guard")
 
+    def send(kind, *details):
+        events.put_events(Entries=[{"Source": "test", "DetailType": kind, "Detail": json.dumps(d)} for d in details])
+
     def happens(*names):
-        events.put_events(Entries=[{"Source": "test", "DetailType": "AWS API Call via CloudTrail",
-                                    "Detail": json.dumps({"eventName": name})} for name in names])
+        send("AWS API Call via CloudTrail", *({"eventName": name} for name in names))
+
+    def login(name, who, second_step):
+        return {"test": name, "eventName": "ConsoleLogin", "userIdentity": {"type": who},
+                "additionalEventData": {"MFAUsed": second_step}}
 
     happens("CreateBucket", "StopLogging")
+    send("AWS Console Sign In via CloudTrail", login("main login", "Root", "Yes"),
+         login("only a password", "IAMUser", "No"), login("normal login", "IAMUser", "Yes"))
+    send("GuardDuty Finding", {"test": "serious", "severity": 8}, {"test": "small", "severity": 2})
     first = alarm()
-    if "CreateBucket" in first:
+    if first & {"CreateBucket", "normal login", "small"}:
         sys.exit("The alarm also rings for harmless things.")
+    strange = {"main login", "only a password", "serious"}
     events.disable_rule(Name="kelip-alarm")
     happens("DisableRule")
     if alarm():
         sys.exit("The alarm still rings after it was switched off, so this test proves nothing.")
-    return {"alarm": "yes" if first == {"StopLogging"} else "no", "guard": "yes" if guard() == {"DisableRule"} else "no"}
+    return {"alarm": "yes" if "StopLogging" in first else "no", "strange": "yes" if strange <= first else "no",
+            "guard": "yes" if guard() == {"DisableRule"} else "no"}
 
 
 def try_version(version):
@@ -181,25 +245,26 @@ def try_version(version):
         cloud.terraform(stack, version, state, "apply", "-auto-approve")
         result = {"changes_noticed": changes_by_hand(stack, version, state)}
         result["log_deleted"] = delete_a_log(stack) if version == "after" else "there is no log"
-        result.update(ring(stack) if version == "after" else dict.fromkeys(("alarm", "guard"), "there is no alarm"))
+        result.update(ring(stack) if version == "after" else dict.fromkeys(("alarm", "strange", "guard"), "there is no alarm"))
         owner, invoice = stack.client("s3"), {"Bucket": cloud.BUCKET, "Key": KEY}
         owner.put_object(**invoice, Body=b"Invoice 0001, made up")
+
+        # Someone who saw the code tries the key in it, from their own computer.
+        key = key_in_code(stack)
+        result["code_reads"] = allowed(stack.client("s3", *key).get_object, **invoice) if key else "there is no key"
 
         # The stranger may do everything in their own account, so only our rules can stop them.
         stranger = stack.client("s3", *make_user(stack, STRANGER, "stranger", "s3:*"))
         result["stranger_reads"] = allowed(stranger.get_object, **invoice)
 
-        # Act as the web server. Its rights stay the same, only "who may be the server" changes for this test.
+        # First with the server's key on this computer, which is not on the private road. Then as the server itself.
         tester = make_user(stack, cloud.ACCOUNT, "tester", "sts:AssumeRole")
-        stack.client("iam").update_assume_role_policy(RoleName="kelip-web", PolicyDocument=rules(
-            {"Effect": "Allow", "Principal": {"AWS": f"arn:aws:iam::{cloud.ACCOUNT}:user/tester"},
-             "Action": "sts:AssumeRole"}))
-        role = stack.client("sts", *tester).assume_role(
-            RoleArn=f"arn:aws:iam::{cloud.ACCOUNT}:role/kelip-web", RoleSessionName="test")["Credentials"]
-        server = [role["AccessKeyId"], role["SecretAccessKey"], role["SessionToken"]]
+        result["stolen_key"] = allowed(stack.client("s3", *act_as(stack, tester, "kelip-web")).get_object, **invoice)
+        server = act_as(stack, tester, copy_on_the_road(stack))
         storage = stack.client("s3", *server)
         result["server_reads"] = allowed(storage.get_object, **invoice)
         result["server_saves"] = allowed(storage.put_object, **invoice, Body=b"Invoice 0001, changed")
+        result["brought_back"] = bring_back(stack, invoice, b"Invoice 0001, made up")
         result["server_deletes"] = allowed(storage.delete_object, **invoice)
         result["server_makes_users"] = allowed(stack.client("iam", *server).create_user, UserName="intruder")
 

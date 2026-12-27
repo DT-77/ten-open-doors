@@ -10,6 +10,15 @@ resource "aws_instance" "web" {
   iam_instance_profile   = aws_iam_instance_profile.web.name
   tags                   = { Name = "kelip-web" }
 
+  # The website finds its key in this script. So does everyone else who sees it.
+  user_data = <<-SCRIPT
+    #!/bin/bash
+    cat > /etc/website.env <<KEY
+    AWS_ACCESS_KEY_ID=${aws_iam_access_key.website.id}
+    AWS_SECRET_ACCESS_KEY=${aws_iam_access_key.website.secret}
+    KEY
+  SCRIPT
+
   metadata_options {
     http_tokens = "optional"
   }

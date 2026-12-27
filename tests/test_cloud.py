@@ -32,7 +32,16 @@ MISTAKES = [
     ("alarms.tf", '["ap-southeast-1", "us-east-1"]', '["ap-southeast-1"]', "both regions"),
     ("alarms.tf", '"DisableRule", ', "", "watch each other"),
     ("server.tf", "= 7 * 24 * 60 * 60", "= 90 * 24 * 60 * 60", "every week"),
-    ("main.tf", "default     = false", "default     = true", "disappear"),
+    ("access.tf", '      Condition = { StringEquals = { "aws:SourceVpce" = aws_vpc_endpoint.storage.id } }\n', "", "stolen key"),
+    ("alarms.tf", "length(each.value.others) == 0", "false", "stay quiet"),
+    ("watch.tf", '"ENABLED"', '"DISABLED"', "strange downloads"),
+    ("alarms.tf", 'type = ["Root"]', 'type = ["Nobody"]', "risky logins"),
+    ("storage.tf", "days = 7 * 365 + 2", "days = 90", "tax office"),
+    ("main.tf", """invoices and logs included."
+  type        = bool
+  default     = false""", """invoices and logs included."
+  type        = bool
+  default     = true""", "disappear"),
 ]
 
 # Parts that someone could add later. The own rules in checks/ must notice them without knowing their names.
@@ -56,6 +65,9 @@ resource "aws_iam_role_policy" "new" {
   role   = aws_iam_role.web.id
   policy = jsonencode({ Version = "2012-10-17", Statement = [
     { Effect = "Allow", Action = "s3:*", Resource = "arn:aws:s3:::kelip-new/*" }] })
+}
+resource "aws_iam_access_key" "new" {
+  user = "someone"
 }
 '''
 
@@ -100,14 +112,16 @@ class Scans(unittest.TestCase):
     def test_the_repair_closes_the_door_and_the_website_still_works(self):
         access, nokey = cloud.load("scans/access.json"), cloud.load("scans/nokey.json")
         self.assertEqual({k for k, v in access["before"].items() if v == "yes"},
-                         {"stranger_reads", "server_reads", "server_saves", "server_deletes", "server_makes_users"})
-        self.assertEqual({k for k, v in access["after"].items() if v == "yes"}, {"server_reads", "server_saves", "alarm", "guard"})
+                         {"stranger_reads", "code_reads", "stolen_key", "server_reads", "server_saves", "server_deletes",
+                          "server_makes_users"})
+        self.assertEqual({k for k, v in access["after"].items() if v == "yes"},
+                         {"server_reads", "server_saves", "brought_back", "alarm", "strange", "guard"})
         self.assertEqual(access["after"]["changes_noticed"], "3 of 3")
         self.assertEqual((set(nokey["before"].values()), set(nokey["after"].values())), ({"yes"}, {"no"}))
 
     def test_the_own_rules_find_the_mistakes_and_then_nothing(self):
         broken = {f["check"] for f in SCANS["before"]["own"]["findings"]}
-        self.assertEqual(broken, {"CKV_KELIP_1", "CKV_KELIP_2", "CKV_KELIP_3"})
+        self.assertEqual(broken, {"CKV_KELIP_1", "CKV_KELIP_2", "CKV_KELIP_3", "CKV_KELIP_5"})
         self.assertEqual(SCANS["after"]["own"]["findings"], [])
 
     def test_the_own_rules_notice_new_parts(self):
@@ -118,11 +132,33 @@ class Scans(unittest.TestCase):
             found = {(f["check"], f["resource"]) for f in cloud.own_rules(copy)["findings"]}
         self.assertEqual(found, {
             ("CKV_KELIP_1", "aws_vpc_security_group_egress_rule.new"), ("CKV_KELIP_2", "aws_s3_bucket_policy.new"),
-            ("CKV_KELIP_3", "aws_iam_role_policy.new"), ("CKV2_KELIP_4", "aws_s3_bucket.new")})
+            ("CKV_KELIP_3", "aws_iam_role_policy.new"), ("CKV2_KELIP_4", "aws_s3_bucket.new"),
+            ("CKV_KELIP_5", "aws_iam_access_key.new")})
 
     def test_the_unsafe_version_only_accepts_the_example_account(self):
         text = (cloud.ROOT / "before/main.tf").read_text(encoding="utf-8")
         self.assertIn(f'allowed_account_ids = ["{cloud.ACCOUNT}"]', text)
+
+
+class Page(unittest.TestCase):
+    def test_the_code_next_to_each_door_is_real(self):
+        for p in DATA["problems"]:
+            for version in cloud.VERSIONS:
+                file, line = p[f"code_{version}"]
+                if line:
+                    text = " ".join((cloud.ROOT / version / file).read_text(encoding="utf-8").split())
+                    self.assertIn(line, text, f"{version}/{file}")
+
+    def test_every_case_has_an_official_source_and_a_known_door(self):
+        doors = {p["id"] for p in DATA["problems"]}
+        for case in cloud.load("cases.json"):
+            self.assertRegex(case["source"], r"^https://(www\.)?pdpc\.gov\.sg/", case["name"])
+            self.assertLessEqual(set(case["doors"]), doors)
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js is not installed")
+    def test_the_page_says_the_same_as_the_real_tests(self):
+        run = subprocess.run(["node", "--test", "tests/attack.test.js"], cwd=cloud.ROOT, capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(run.returncode, 0, run.stdout[-1500:])
 
 
 @unittest.skipUnless((cloud.ROOT / "after/.terraform").exists(), "run terraform init in after/ first")

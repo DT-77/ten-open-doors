@@ -1,6 +1,6 @@
 {
  "scanner": "Checkov 3.4.15",
- "passed": 142,
+ "passed": 143,
  "findings": [
   {
    "check": "CKV_AWS_290",
@@ -145,6 +145,14 @@
    "file": "after/storage.tf",
    "result": "SKIPPED",
    "reason": "The audit trail in logging.tf already writes down every time an invoice is opened."
+  },
+  {
+   "check": "CKV2_AWS_3",
+   "name": "Ensure GuardDuty is enabled to specific org/region",
+   "resource": "aws_guardduty_detector.main[0]",
+   "file": "after/watch.tf",
+   "result": "SKIPPED",
+   "reason": "This check is for companies with many accounts. There is only one here."
   },
   {
    "check": "CKV2_AWS_28",

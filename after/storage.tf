@@ -33,6 +33,7 @@ resource "aws_s3_bucket_policy" "invoices" {
 }
 
 # A deleted or overwritten invoice can be brought back for 90 days.
+# After seven years an invoice is deleted. What is gone can't be stolen, and the tax office needs it for about six at most.
 resource "aws_s3_bucket_versioning" "invoices" {
   bucket = aws_s3_bucket.invoices.id
 
@@ -49,6 +50,10 @@ resource "aws_s3_bucket_lifecycle_configuration" "invoices" {
     id     = "clean-up"
     status = "Enabled"
     filter {}
+
+    expiration {
+      days = 7 * 365 + 2
+    }
 
     noncurrent_version_expiration {
       noncurrent_days = 90

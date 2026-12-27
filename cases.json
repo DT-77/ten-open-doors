@@ -1,0 +1,93 @@
+[
+ {
+  "name": "MyRepublic",
+  "kind": "phone and internet",
+  "decided": 2022,
+  "people": 79388,
+  "doors": [
+   "key-in-code"
+  ],
+  "what": "A key to the storage with copies of identity cards was in the code of the website, and a page with technical information showed it.",
+  "source": "https://pdpc.gov.sg/-/media/Files/PDPC/PDF-Files/Commissions-Decisions/Decision---MyRepublic-Ltd---05082022.pdf"
+ },
+ {
+  "name": "RedMart",
+  "kind": "groceries",
+  "decided": 2022,
+  "people": 898791,
+  "doors": [
+   "key-in-code",
+   "admin-server"
+  ],
+  "what": "Someone took over a GitHub account and found a powerful key in the code. It led to a second key, and that one could make new servers.",
+  "source": "https://www.pdpc.gov.sg/-/media/Files/PDPC/PDF-Files/Commissions-Decisions/Decision---RedMart-Limited---28102022.pdf"
+ },
+ {
+  "name": "E-Commerce Enablers (ShopBack)",
+  "kind": "cashback",
+  "decided": 2023,
+  "people": 1457637,
+  "doors": [
+   "key-in-code",
+   "admin-server"
+  ],
+  "what": "A key that could do everything was saved in the code. It was taken out two days later, but stayed visible in the history and kept working for 15 months.",
+  "source": "https://www.pdpc.gov.sg/-/media/Files/PDPC/PDF-Files/Commissions-Decisions/Decision---Ecommerce-Enablers.pdf"
+ },
+ {
+  "name": "Sendtech",
+  "kind": "home services",
+  "decided": 2021,
+  "people": 67597,
+  "doors": [
+   "key-in-code",
+   "admin-server"
+  ],
+  "what": "A key from 2015 was never changed, and former developers could still have it in their copy of the code. With it, someone got the rights of an administrator.",
+  "source": "https://www.pdpc.gov.sg/-/media/Files/PDPC/PDF-Files/Commissions-Decisions/Decision---Sendtech-Pte-Ltd---220721.pdf"
+ },
+ {
+  "name": "Commeasure (RedDoorz)",
+  "kind": "hotel bookings",
+  "decided": 2021,
+  "people": 5892843,
+  "doors": [
+   "key-in-code"
+  ],
+  "what": "A key to the live customer database was inside an old Android app that everyone could download.",
+  "source": "https://www.pdpc.gov.sg/-/media/Files/PDPC/PDF-Files/Commissions-Decisions/Decision---Commeasure-Pte-Ltd---15092021.pdf"
+ },
+ {
+  "name": "Crawfort",
+  "kind": "loans",
+  "decided": 2022,
+  "people": 5421,
+  "doors": [
+   "public-invoices"
+  ],
+  "what": "During a hurried move, the storage with identity cards and payslips was open to the internet for a week. The data was later for sale.",
+  "source": "https://www.pdpc.gov.sg/-/media/files/pdpc/pdf-files/commissions-decisions/decision---crawfort-pte-ltd---070622.pdf"
+ },
+ {
+  "name": "SpeeDoc",
+  "kind": "doctors at home",
+  "decided": 2022,
+  "people": 12652,
+  "doors": [
+   "public-invoices"
+  ],
+  "what": "The storage was set up wrongly, so anyone could have opened names, phone numbers and some test results.",
+  "source": "https://www.pdpc.gov.sg/organisations/regulations-decisions/enforcement-decisions/voluntary-undertaking-by-speedoc-pte-ltd"
+ },
+ {
+  "name": "People Central",
+  "kind": "software for HR",
+  "decided": 2025,
+  "people": 119765,
+  "doors": [
+   "open-login"
+  ],
+  "what": "Remote login to the cloud servers was open to the whole internet, without a second step. The website also had weak spots. Databases were deleted, and data was for sale.",
+  "source": "https://www.pdpc.gov.sg/organisations/regulations-decisions/enforcement-decisions/breach-of-the-protection-obligation-by-people-central-pte-ltd"
+ }
+]

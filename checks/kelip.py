@@ -63,5 +63,14 @@ class NoWildcardRights(BaseResourceCheck):
         return CheckResult.FAILED if any(a.endswith("*") for a in rights) else CheckResult.PASSED
 
 
-for rule in (NothingToEverywhere, OnlyEncrypted, NoWildcardRights):
+class NoPermanentKeys(BaseResourceCheck):
+    def __init__(self):
+        super().__init__(name="Nobody gets a key that never expires", id="CKV_KELIP_5",
+                         categories=[CheckCategories.SECRETS], supported_resources=["aws_iam_access_key"])
+
+    def scan_resource_conf(self, conf):
+        return CheckResult.FAILED
+
+
+for rule in (NothingToEverywhere, OnlyEncrypted, NoWildcardRights, NoPermanentKeys):
     rule()

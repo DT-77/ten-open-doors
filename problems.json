@@ -24,6 +24,46 @@
    "aws": [
     "S3.2",
     "Critical"
+   ],
+   "short": "Public invoices",
+   "code_before": [
+    "storage.tf",
+    "Principal = \"*\""
+   ],
+   "code_after": [
+    "storage.tf",
+    "block_public_policy = true"
+   ]
+  },
+  {
+   "id": "key-in-code",
+   "title": "A key to the invoices lies in the code",
+   "reach": 2,
+   "damage": 3,
+   "checks": [
+    "CKV_AWS_273",
+    "CKV_AWS_40"
+   ],
+   "by_hand": "Both scanners say something about the user, and nothing about the key. Terraform only fills it in while building, so a search for passwords in the code finds nothing either.",
+   "why": "The key works from anywhere and never expires. Code gets copied to laptops, old employees and GitHub. In the real cases, this happened most.",
+   "fix": "There is no key any more. AWS gives the servers a new one every few hours, and it only works on our own road to the storage. A new user or key sets off the alarm.",
+   "second": [
+    "AWS-0143"
+   ],
+   "aws": [
+    "IAM.3",
+    "Medium"
+   ],
+   "both_missed": true,
+   "differs": "Medium at AWS, second here. AWS only asks if a key is older than 90 days, not where it lies.",
+   "short": "Key in the code",
+   "code_before": [
+    "server.tf",
+    "AWS_SECRET_ACCESS_KEY=${aws_iam_access_key.website.secret}"
+   ],
+   "code_after": [
+    "access.tf",
+    "Condition = { StringEquals = { \"aws:SourceVpce\" = aws_vpc_endpoint.storage.id } }"
    ]
   },
   {
@@ -47,6 +87,15 @@
    "aws": [
     "IAM.1",
     "High"
+   ],
+   "short": "Server may do everything",
+   "code_before": [
+    "access.tf",
+    "Action = \"*\""
+   ],
+   "code_after": [
+    "access.tf",
+    "Action = [\"s3:GetObject\", \"s3:PutObject\"]"
    ]
   },
   {
@@ -57,14 +106,23 @@
    "checks": [
     "CKV_AWS_79"
    ],
-   "why": "A website that can be tricked into opening an address gives away the keys of the server. With problem 2, those keys open everything.",
-   "fix": "The keys now need a token first (IMDSv2), and the answer can't leave the server.",
+   "why": "A website that can be tricked into opening an address gives away the keys of the server. With problem 3, those keys open everything.",
+   "fix": "The keys now need a token first (IMDSv2), and the answer can't leave the server. A key that is stolen anyway doesn't work anywhere else.",
    "second": [
     "AWS-0028"
    ],
    "aws": [
     "EC2.8",
     "High"
+   ],
+   "short": "Easy server keys",
+   "code_before": [
+    "server.tf",
+    "http_tokens = \"optional\""
+   ],
+   "code_after": [
+    "server.tf",
+    "http_tokens = \"required\""
    ]
   },
   {
@@ -83,6 +141,15 @@
    "aws": [
     "EC2.13",
     "High"
+   ],
+   "short": "Open remote login",
+   "code_before": [
+    "network.tf",
+    "from_port = 22"
+   ],
+   "code_after": [
+    "server.tf",
+    "associate_public_ip_address = false"
    ]
   },
   {
@@ -100,7 +167,16 @@
     "S3.5",
     "Medium"
    ],
-   "both_missed": true
+   "both_missed": true,
+   "short": "No encryption",
+   "code_before": [
+    "network.tf",
+    "from_port = 80"
+   ],
+   "code_after": [
+    "website.tf",
+    "protocol = \"HTTPS\""
+   ]
   },
   {
    "id": "no-logs",
@@ -112,7 +188,7 @@
    ],
    "by_hand": "There is no audit trail at all. Both scanners check a trail that exists, but don't say that one is missing.",
    "why": "It lets nobody in. But after an attack, nobody can say what was taken.",
-   "fix": "A trail writes down every change in the account and every invoice that is opened. For 30 days nobody can delete it, not even the owner. Dangerous changes send a message.",
+   "fix": "A trail writes down every change in the account and every invoice that is opened. For 30 days nobody can delete it, not even the owner. Dangerous changes and strange behaviour send a message.",
    "second": [
     "AWS-0178"
    ],
@@ -121,7 +197,16 @@
     "High"
    ],
    "both_missed": true,
-   "differs": "High at AWS, sixth here. Logs matter a lot, but they stop nobody. The five above it let someone in or let them do more."
+   "differs": "High at AWS, seventh here. Logs matter a lot, but they stop nobody. The six above it let someone in or let them do more.",
+   "short": "No logs",
+   "code_before": [
+    "",
+    ""
+   ],
+   "code_after": [
+    "logging.tf",
+    "mode = \"COMPLIANCE\""
+   ]
   },
   {
    "id": "no-way-back",
@@ -141,7 +226,16 @@
     "S3.14",
     "Low"
    ],
-   "differs": "Low at AWS, seventh here. AWS does not know that this bucket holds the only copy of the invoices."
+   "differs": "Low at AWS, eighth here. AWS does not know that this bucket holds the only copy of the invoices.",
+   "short": "No way back",
+   "code_before": [
+    "",
+    ""
+   ],
+   "code_after": [
+    "storage.tf",
+    "noncurrent_days = 90"
+   ]
   },
   {
    "id": "everything-out",
@@ -158,26 +252,16 @@
    "aws": [
     "",
     "No check for this"
+   ],
+   "short": "Everything may leave",
+   "code_before": [
+    "network.tf",
+    "ip_protocol = \"-1\""
+   ],
+   "code_after": [
+    "network.tf",
+    "service_name = \"com.amazonaws.ap-southeast-1.s3\""
    ]
-  },
-  {
-   "id": "plain-disk",
-   "title": "The disk of the server is not encrypted",
-   "reach": 1,
-   "damage": 1,
-   "checks": [
-    "CKV_AWS_8"
-   ],
-   "why": "It only matters if someone gets a copy of the disk. The invoices are not on it.",
-   "fix": "The disk is encrypted. That costs nothing extra.",
-   "second": [
-    "AWS-0131"
-   ],
-   "aws": [
-    "EC2.3",
-    "Medium"
-   ],
-   "differs": "Medium at AWS, ninth here, because the invoices are not on this disk."
   },
   {
    "id": "loose-defaults",
@@ -185,20 +269,31 @@
    "reach": 1,
    "damage": 1,
    "checks": [
+    "CKV_AWS_8",
     "CKV_AWS_130",
     "CKV_AWS_135",
     "CKV2_AWS_12"
    ],
-   "why": "Nothing uses them today. They are traps for whoever adds the next server.",
-   "fix": "New servers get no public address by themselves, and the default group lets nothing through.",
+   "why": "Nothing uses them today, and the unencrypted disk holds no invoices. They are traps for whoever adds the next server.",
+   "fix": "New servers get no public address by themselves, the default group lets nothing through, and the disk is encrypted. That costs nothing extra.",
    "second": [
+    "AWS-0131",
     "AWS-0164"
    ],
    "aws": [
     "EC2.2",
     "High"
    ],
-   "differs": "High at AWS, last here. The open default group is a trap, but nothing uses it today."
+   "differs": "High at AWS, last here. The open default group is a trap, but nothing uses it today.",
+   "short": "Loose settings",
+   "code_before": [
+    "server.tf",
+    "encrypted = false"
+   ],
+   "code_after": [
+    "server.tf",
+    "encrypted = true"
+   ]
   }
  ],
  "exceptions": [
@@ -206,12 +301,21 @@
   "CKV_AWS_126",
   "CKV_AWS_144",
   "CKV_AWS_145",
-  "CKV2_AWS_62"
+  "CKV2_AWS_62",
+  "CKV2_AWS_3"
  ],
  "access_rows": [
   [
    "Can a stranger with another AWS account open an invoice?",
    "stranger_reads"
+  ],
+  [
+   "Can someone who sees the code open an invoice?",
+   "code_reads"
+  ],
+  [
+   "Does a stolen key of the web server work somewhere else?",
+   "stolen_key"
   ],
   [
    "Can the web server read an invoice?",
@@ -230,12 +334,20 @@
    "server_makes_users"
   ],
   [
+   "Can an invoice be brought back after someone overwrites it?",
+   "brought_back"
+  ],
+  [
    "Can the owner delete the audit trail?",
    "log_deleted"
   ],
   [
    "Does the alarm ring when someone stops the audit trail?",
    "alarm"
+  ],
+  [
+   "Does it ring for a risky login, or when AWS finds something strange?",
+   "strange"
   ],
   [
    "Does the second alarm ring when someone switches off the first?",
@@ -296,9 +408,10 @@
   ]
  ],
  "still_possible": [
-  "**Break in through the website and read invoices.** The web servers must be able to read them, so whoever controls a server can too. The trail shows it afterwards.",
-  "**Smuggle data out in small pieces.** The servers can't reach the internet, but they can still look up names, and the road for remote login doesn't check which account is on the other side. Both are slow ways out.",
+  "**Break in through the website and read invoices.** The web servers must be able to read them, so whoever controls a server can too. GuardDuty looks for downloads that are not normal, but it reports them and doesn't stop them.",
+  "**Smuggle data out in small pieces.** The servers can't reach the internet, but they can still look up names, and the road for remote login doesn't check which account is on the other side. Both are slow ways out, and GuardDuty looks for the first.",
   "**Take over the owner's account and stop new logs.** The old audit trail stays for 30 days, and a message goes out. The other logs are not locked. A separate AWS account for all logs would be stronger.",
+  "**Take over the owner's account and delete the invoices, old versions included.** Only a copy in a separate account would survive that.",
   "**Switch off both alarms within a few minutes.** Then no message goes out, because AWS needs some minutes to report a change. The audit trail still shows it.",
   "**Overload the website.** There are two servers and AWS stops the simplest attacks, but there is no web firewall."
  ]

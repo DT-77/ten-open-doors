@@ -35,6 +35,12 @@ variable "alarm_email" {
   default     = ""
 }
 
+variable "guardduty" {
+  description = "Lets AWS GuardDuty look for strange behaviour. An account can have only one, so set this to false if yours already has it."
+  type        = bool
+  default     = true
+}
+
 variable "lock_days" {
   description = "For how many days nobody can delete the audit trail, not even the owner of the account. This can't be undone. 0 means no lock, for a try-out."
   type        = number

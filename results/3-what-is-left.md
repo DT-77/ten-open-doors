@@ -1,6 +1,6 @@
 # What is left, and why
 
-Checkov would still like 19 changes. Each one is switched off in the code, next to the part it belongs to, with this reason:
+Checkov would still like 20 changes. Each one is switched off in the code, next to the part it belongs to, with this reason:
 
 | Part | Check | Reason |
 |---|---|---|
@@ -22,6 +22,7 @@ Checkov would still like 19 changes. Each one is switched off in the code, next 
 | [aws_s3_bucket.invoices](../after/storage.tf) | CKV_AWS_144: Ensure that S3 bucket has cross-region replication enabled | A second copy in another country costs money and moves customer data abroad. Old versions are kept instead. |
 | [aws_s3_bucket.invoices](../after/storage.tf) | CKV_AWS_145: Ensure that S3 buckets are encrypted with KMS by default | AWS already encrypts every new file. An own key costs money every month and can be lost. |
 | [aws_s3_bucket.invoices](../after/storage.tf) | CKV_AWS_18: Ensure the S3 bucket has access logging enabled | The audit trail in logging.tf already writes down every time an invoice is opened. |
+| [aws_guardduty_detector.main[0]](../after/watch.tf) | CKV2_AWS_3: Ensure GuardDuty is enabled to specific org/region | This check is for companies with many accounts. There is only one here. |
 | [aws_lb.web](../after/website.tf) | CKV2_AWS_28: Ensure public facing ALB are protected by WAF | A web firewall costs extra every month. This page has no forms and no login to protect. |
 
 Trivy reports 14 things. They are the same decisions, plus one that a website can't avoid:
@@ -45,8 +46,9 @@ Trivy reports 14 things. They are the same decisions, plus one that a website ca
 
 ## What an attacker could still try
 
-- **Break in through the website and read invoices.** The web servers must be able to read them, so whoever controls a server can too. The trail shows it afterwards.
-- **Smuggle data out in small pieces.** The servers can't reach the internet, but they can still look up names, and the road for remote login doesn't check which account is on the other side. Both are slow ways out.
+- **Break in through the website and read invoices.** The web servers must be able to read them, so whoever controls a server can too. GuardDuty looks for downloads that are not normal, but it reports them and doesn't stop them.
+- **Smuggle data out in small pieces.** The servers can't reach the internet, but they can still look up names, and the road for remote login doesn't check which account is on the other side. Both are slow ways out, and GuardDuty looks for the first.
 - **Take over the owner's account and stop new logs.** The old audit trail stays for 30 days, and a message goes out. The other logs are not locked. A separate AWS account for all logs would be stronger.
+- **Take over the owner's account and delete the invoices, old versions included.** Only a copy in a separate account would survive that.
 - **Switch off both alarms within a few minutes.** Then no message goes out, because AWS needs some minutes to report a change. The audit trail still shows it.
 - **Overload the website.** There are two servers and AWS stops the simplest attacks, but there is no web firewall.

@@ -35,6 +35,22 @@ run "network" {
 run "access" {
   command = plan
 
+  override_resource {
+    target          = aws_vpc_endpoint.storage
+    override_during = plan
+    values          = { id = "vpce-ours" }
+  }
+
+  assert {
+    condition     = try(jsondecode(aws_iam_role_policy.web.policy).Statement[0].Condition.StringEquals["aws:SourceVpce"], "") == "vpce-ours"
+    error_message = "A stolen key of the server must not work anywhere else."
+  }
+
+  assert {
+    condition     = !strcontains(base64decode(aws_launch_template.web.user_data), "AWS_SECRET")
+    error_message = "There must be no key in the start script."
+  }
+
   assert {
     condition     = toset(jsondecode(aws_iam_role_policy.web.policy).Statement[0].Action) == toset(["s3:GetObject", "s3:PutObject"])
     error_message = "The website must be able to read and save invoices, and nothing more."
@@ -83,6 +99,34 @@ run "logs" {
   assert {
     condition     = alltrue([for name, rule in aws_cloudwatch_event_rule.alarm : strcontains(rule.event_pattern, "\"DisableRule\"") && strcontains(rule.event_pattern, "\"DeleteTopic\"")]) && length(aws_cloudwatch_event_rule.alarm) == 4
     error_message = "The two alarms must watch each other, in both regions."
+  }
+
+  assert {
+    condition     = alltrue([for name, rule in aws_cloudwatch_event_rule.alarm : length(try(jsondecode(rule.event_pattern)["$or"], [1, 2])) >= 2])
+    error_message = "A choice between only one thing matches nothing, so the alarm would stay quiet."
+  }
+}
+
+run "watching" {
+  command = plan
+
+  assert {
+    condition     = length(aws_guardduty_detector.main) == 1 && aws_guardduty_detector_feature.storage[0].name == "S3_DATA_EVENTS" && aws_guardduty_detector_feature.storage[0].status == "ENABLED"
+    error_message = "Something must look for strange downloads."
+  }
+
+  assert {
+    condition     = alltrue([for word in ["GuardDuty Finding", "Root", "MFAUsed"] : strcontains(aws_cloudwatch_event_rule.alarm["alarm ap-southeast-1"].event_pattern, word)])
+    error_message = "The alarm must also ring for strange behaviour and risky logins."
+  }
+}
+
+run "old_invoices" {
+  command = plan
+
+  assert {
+    condition     = one(aws_s3_bucket_lifecycle_configuration.invoices.rule[0].expiration).days >= 6 * 365 && one(aws_s3_bucket_lifecycle_configuration.invoices.rule[0].expiration).days <= 8 * 365
+    error_message = "Invoices must stay long enough for the tax office, and not forever."
   }
 }
 

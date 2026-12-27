@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ten Open Doors</title>
+<meta name="description" content="Ten well-known cloud mistakes as ten doors. Open and close them, and see what an attacker gets.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%231d5fd1' d='M3 1h10v14H3z'/%3E%3Cpath fill='%23fff' d='M3 1l6 2v12l-6 0z'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --ink: #14213d; --soft: #52607a; --line: #c6d0e0; --light: #e9f1fd; --blue: #1d5fd1; --paper: #fff;
+    --sign: Bahnschrift, "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", sans-serif;
+    --text: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.5 var(--text); }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+  h1, h2, h3, .number, legend { font-family: var(--sign); font-weight: 600; text-wrap: balance; }
+  h1 { font-size: clamp(34px, 5vw, 58px); line-height: 1.05; margin: 0; letter-spacing: -.01em; }
+  h2 { font-size: 26px; line-height: 1.2; margin: 0; }
+  p { margin: 0; max-width: 62ch; }
+  a { color: var(--blue); text-underline-offset: 3px; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+
+  header { padding: 34px 0 22px; display: grid; gap: 12px; }
+  header p { color: var(--soft); font-size: 19px; }
+
+  /* who is outside */
+  fieldset { border: 0; margin: 0; padding: 0; }
+  legend { padding: 0; margin-bottom: 10px; font-size: 18px; }
+  .who { display: grid; grid-template-columns: repeat(4, 1fr); border: 1.5px solid var(--ink); border-radius: 10px; overflow: hidden; }
+  .who label { position: relative; padding: 11px 16px 12px; cursor: pointer; border-left: 1.5px solid var(--ink); }
+  .who label:first-of-type { border-left: 0; }
+  .who input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .who b { display: block; font-weight: 600; line-height: 1.3; }
+  .who span { display: block; color: var(--soft); font-size: 15px; line-height: 1.35; margin-top: 2px; }
+  .who label:has(:checked) { background: var(--ink); color: #fff; }
+  .who label:has(:checked) span { color: #d5deee; }
+  .who label:has(:focus-visible) { outline: 3px solid var(--blue); outline-offset: -5px; }
+
+  /* the ten doors */
+  .street { margin-top: 10px; padding-top: 24px; overflow: hidden; }
+  .doors { display: grid; grid-template-columns: repeat(10, 1fr); align-items: end; list-style: none; margin: 0; padding: 0; border-bottom: 2px solid var(--ink); }
+  .doors li { display: flex; justify-content: center; }
+  .door { position: relative; display: block; width: 74%; max-width: 88px; padding: 0; border: 0; background: none; perspective: 520px; margin-bottom: -2px; }
+  .d3 .door { height: 208px; } .d2 .door { height: 170px; } .d1 .door { height: 132px; }
+  .frame { position: absolute; inset: 0; border: 2px solid var(--ink); border-bottom: 0; background: var(--blue); }
+  .leaf { position: absolute; inset: 0; background: var(--paper); border: 2px solid var(--ink); border-bottom-width: 0; transform-origin: left; transition: transform .5s cubic-bezier(.3, .9, .35, 1); display: grid; justify-items: center; padding-top: 16px; }
+  .leaf::after { content: ""; position: absolute; right: 9px; top: 54%; width: 6px; height: 20px; border: 2px solid var(--ink); border-radius: 4px; }
+  .number { font-size: 34px; line-height: 1; }
+  .open .leaf { transform: rotateY(-64deg); background: var(--light); }
+  .door:hover .leaf { background: var(--light); }
+  .door:hover .leaf { transform: rotateY(-9deg); } .open .door:hover .leaf { transform: rotateY(-52deg); }
+  .floor { display: grid; grid-template-columns: repeat(10, 1fr); list-style: none; margin: 0; padding: 0; }
+  .floor li { position: relative; padding: 14px 4px 0; text-align: center; min-height: 82px; }
+  .floor li::before { content: ""; position: absolute; z-index: -1; inset: 0 0 auto; height: 70px; background: linear-gradient(#a9c8f7, #fff0); clip-path: polygon(13% 0, 87% 0, 100% 100%, 0 100%); opacity: 0; transition: opacity .4s; }
+  .floor li.open::before { opacity: 1; }
+  .floor span { font-size: 14.5px; line-height: 1.25; display: block; }
+  .floor li.chosen span { font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+  .tools { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-top: 12px; }
+  .tools button { background: var(--paper); border: 1.5px solid var(--ink); border-radius: 8px; padding: 8px 16px; font-weight: 600; }
+  .tools button:hover { background: var(--light); }
+  .tools .main { background: var(--blue); border-color: var(--blue); color: #fff; } .tools .main:hover { background: #174fb0; }
+  .tools p { font-family: var(--sign); font-weight: 600; font-size: 24px; line-height: 1.2; margin-left: auto; }
+
+  /* what they get */
+  .below { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 48px; padding: 44px 0 56px; align-items: start; }
+  .got { list-style: none; margin: 18px 0 0; padding: 0; }
+  .got li { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 0 18px; padding: 12px 0; border-top: 1px solid var(--line); align-items: baseline; }
+  .got li:last-child { border-bottom: 1px solid var(--line); }
+  .answer { font-family: var(--sign); font-weight: 600; font-size: 17px; text-align: center; border: 2px solid var(--ink); border-radius: 6px; line-height: 1.55; }
+  .yes .answer { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .maybe .answer { background: var(--light); border-color: var(--blue); color: #174fb0; }
+  .got b { font-weight: 600; } .got p { color: var(--soft); font-size: 16px; }
+
+  .note { background: var(--light); border-radius: 12px; padding: 24px 26px 26px; }
+  .note h2 span { color: var(--blue); }
+  .note dl { margin: 16px 0 0; display: grid; gap: 14px; }
+  .note dt { font-weight: 700; font-size: 15px; } .note dd { margin: 1px 0 0; } .note dd p + p { margin-top: 9px; }
+  .note code { display: block; font: 13.5px/1.5 Consolas, "Cascadia Mono", Menlo, monospace; background: #fff; border-radius: 6px; padding: 8px 11px; overflow-wrap: anywhere; margin-top: 5px; }
+  .note small { font-size: 14px; color: var(--soft); }
+
+  .game { margin-top: 26px; border: 2px solid var(--blue); border-radius: 12px; padding: 18px 22px 20px; display: grid; gap: 8px; }
+  .game ul { margin: 0; padding-left: 20px; } .game[hidden] { display: none; }
+  footer { border-top: 1px solid var(--line); padding: 26px 0 54px; color: var(--soft); font-size: 15.5px; display: grid; gap: 8px; }
+  .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  @media (max-width: 860px) {
+    .wrap { padding: 0 16px; }
+    header { padding: 28px 0 20px; } header p { font-size: 17px; }
+    .who { grid-template-columns: 1fr 1fr; }
+    .who label { padding: 9px 12px 10px; } .who span { font-size: 14px; }
+    .who label:nth-of-type(odd) { border-left: 0; } .who label:nth-of-type(n+3) { border-top: 1.5px solid var(--ink); }
+    .doors, .floor { grid-template-columns: repeat(5, 1fr); }
+    .street { display: grid; }
+    .d3 .door { height: 128px; } .d2 .door { height: 106px; } .d1 .door { height: 84px; }
+    .number { font-size: 26px; } .leaf { padding-top: 10px; } .leaf::after { right: 6px; height: 14px; width: 5px; }
+    .floor li { min-height: 74px; padding: 10px 2px 0; } .floor span { font-size: 13px; }
+    .tools p { order: -1; width: 100%; font-size: 21px; } .tools { gap: 10px 8px; } .tools button { padding: 9px 10px; font-size: 15px; }
+    .below { grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 32px 0 40px; }
+    .got li { grid-template-columns: 70px minmax(0, 1fr); gap: 0 14px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Ten open doors</h1>
+    <p>A small lamp shop put its website and invoices in the cloud, and left ten doors open. Click a door to close it, and see what an attacker still gets. Door 1 is the most urgent, and a higher door gives more away.</p>
+  </header>
+
+  <main>
+    <fieldset>
+      <legend>Who is outside?</legend>
+      <div class="who" id="who"></div>
+    </fieldset>
+
+    <div class="street" id="street"></div>
+    <div class="tools">
+      <button type="button" class="main" id="play">Play: close only four</button>
+      <button type="button" id="openAll">Open all</button>
+      <button type="button" id="closeAll">Close all</button>
+      <p id="gets"></p>
+    </div>
+
+    <section class="game" id="game" hidden aria-live="polite"></section>
+
+    <div class="below">
+      <section aria-labelledby="list">
+        <h2 id="list">What they get</h2>
+        <ul class="got" id="got"></ul>
+      </section>
+      <section class="note" id="note" aria-live="polite"></section>
+    </div>
+  </main>
+
+  <footer>
+    <p>The lamp shop is made up. The companies next to the doors are real, and each name links to the official decision.</p>
+    <p>This page only calculates. Its answers with all doors open and all doors closed were compared with real tests on stand-ins for AWS, not in a real AWS account.</p>
+    <p><a href="https://github.com/DT-77/ten-open-doors">See the code, the tests and what is left</a></p>
+  </footer>
+  <p class="hidden" role="status" id="status"></p>
+</div>
+
+<script src="doors.js"></script>
+<script src="attack.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const make = (tag, text, name) => { const el = document.createElement(tag); if (text) el.textContent = text; if (name) el.className = name; return el; };
+  const open = new Set(DOORS.map((d) => d.id));
+  let who = "stranger", chosen = 0, playing = false;
+
+  ATTACKERS.forEach((a) => {
+    const label = make("label"), input = make("input");
+    Object.assign(input, { type: "radio", name: "who", value: a.id, checked: a.id === who });
+    input.addEventListener("change", () => { who = a.id; draw(); });
+    label.append(input, make("b", a.name), make("span", a.about));
+    $("who").append(label);
+  });
+
+  // On a phone the doors stand in two rows, each with its own floor. So they are made in two halves.
+  const doorItems = [], floorItems = [];
+  function build() {
+    const size = matchMedia("(max-width: 860px)").matches ? 5 : 10;
+    const focused = doorItems.findIndex((li) => li.contains(document.activeElement));
+    $("street").replaceChildren();
+    doorItems.length = floorItems.length = 0;
+    for (let start = 0; start < DOORS.length; start += size) {
+      const doors = make("ul", "", "doors"), floor = make("ul", "", "floor");
+      floor.setAttribute("aria-hidden", "true");
+      DOORS.slice(start, start + size).forEach((d, i) => {
+        const li = make("li"), button = make("button", "", "door"), leaf = make("span", "", "leaf");
+        button.type = "button";
+        leaf.append(make("span", String(start + i + 1), "number"));
+        button.append(make("span", "", "frame"), leaf);
+        button.addEventListener("click", () => toggle(start + i));
+        li.append(button); doors.append(li); doorItems.push(li);
+        const name = make("li"); name.append(make("span", d.short)); floor.append(name); floorItems.push(name);
+      });
+      $("street").append(doors, floor);
+    }
+    draw();
+    if (focused >= 0) doorItems[focused].firstChild.focus();
+  }
+
+  function toggle(i) {
+    const { id, short } = DOORS[i];
+    chosen = i;
+    if (open.has(id)) {
+      if (playing && DOORS.length - open.size >= MAY_CLOSE) { $("status").textContent = "Open another door first."; return draw("Open another door first. You may close only four."); }
+      open.delete(id);
+    } else open.add(id);
+    draw();
+    const wins = GOALS.filter((g) => attack(open, who)[g.id].answer === "yes").length;
+    $("status").textContent = `${short} ${open.has(id) ? "opened" : "closed"}. The attacker now gets ${wins} of ${GOALS.length}.`;
+  }
+
+  function draw(warning) {
+    DOORS.forEach((d, i) => {
+      const isOpen = open.has(d.id);
+      doorItems[i].className = `d${d.damage}${isOpen ? " open" : ""}`;
+      floorItems[i].className = `${isOpen ? "open" : ""}${i === chosen ? " chosen" : ""}`;
+      doorItems[i].firstChild.setAttribute("aria-label", `Door ${i + 1}, ${d.short}: ${isOpen ? "open" : "closed"}`);
+    });
+
+    const got = attack(open, who), wins = GOALS.filter((g) => got[g.id].answer === "yes").length;
+    const name = ATTACKERS.find((a) => a.id === who).name;
+    $("gets").textContent = wins ? `${name} gets ${wins} of ${GOALS.length}` : `${name} gets nothing for sure`;
+    if (GOALS.every((g) => got[g.id].answer === "no")) $("gets").textContent = `${name} gets nothing`;
+    $("got").replaceChildren(...GOALS.map((g) => {
+      const { answer, why } = got[g.id], li = make("li", "", answer), text = make("div");
+      text.append(make("b", g.name), make("p", why));
+      li.append(make("span", { yes: "Yes", maybe: "Maybe", no: "No" }[answer], "answer"), text);
+      return li;
+    }));
+    drawNote();
+    drawGame(warning);
+  }
+
+  function drawNote() {
+    const d = DOORS[chosen], isOpen = open.has(d.id), list = make("dl"), title = make("h2");
+    title.append(make("span", `Door ${chosen + 1}. `), d.title);
+    const row = (name, ...content) => { const box = make("div"), dd = make("dd"); dd.append(...content); box.append(make("dt", name), dd); list.append(box); };
+    const [file, line] = isOpen ? d.before : d.after;
+    const code = line ? [make("small", `${isOpen ? "before" : "after"}/${file}`), make("code", line)] : ["There is no line for it. That is the mistake."];
+    if (isOpen) row("Why it matters", d.why); else row("How it was closed", d.fix);
+    row(isOpen ? "In the code" : "One line of the repair", ...code);
+    if (d.cases.length) row("Happened in Singapore", ...d.cases.map((c) => {
+      const text = make("p"), link = make("a", c.name); link.href = c.source;
+      text.append(link, `: ${c.what}`);
+      return text;
+    }));
+    $("note").replaceChildren(title, list);
+  }
+
+  function drawGame(warning) {
+    const box = $("game"), closed = DOORS.length - open.size;
+    box.hidden = !playing;
+    $("play").textContent = playing ? "Stop playing" : "Play: close only four";
+    if (!playing) return;
+    const wins = broken(open), parts = [];
+    if (closed < MAY_CLOSE) parts.push(make("h2", `${closed} of ${MAY_CLOSE} closed`),
+      make("p", "Nobody outside may read the invoices, and nobody at all may take over the account. A “maybe” is fine. Which four doors do you close?"));
+    else if (!wins.length) parts.push(make("h2", "You did it"),
+      make("p", "There is only one way to win with four doors: the first four. That is why they come first in the repair list."));
+    else {
+      const list = make("ul");
+      wins.forEach((w) => list.append(make("li", `${w.who.name} still ${w.goal === "read" ? "reads the invoices" : "takes over the account"}. ${w.why}`)));
+      parts.push(make("h2", "Not yet"), list, make("p", "Open one of your four doors again and close another."));
+    }
+    if (warning) parts.push(make("p", warning));
+    box.replaceChildren(...parts);
+  }
+
+  $("play").addEventListener("click", () => { playing = !playing; if (playing) DOORS.forEach((d) => open.add(d.id)); draw(); });
+  $("openAll").addEventListener("click", () => { DOORS.forEach((d) => open.add(d.id)); draw(); });
+  $("closeAll").addEventListener("click", () => { playing = false; open.clear(); draw(); });
+  matchMedia("(max-width: 860px)").addEventListener("change", build);
+  build();
+</script>
+</body>
+</html>

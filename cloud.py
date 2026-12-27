@@ -49,7 +49,7 @@ def python_with(folder):
 
 # ---------- scanning ----------
 
-OWN_RULES = "CKV_KELIP_1,CKV_KELIP_2,CKV_KELIP_3,CKV2_KELIP_4"
+OWN_RULES = "CKV_KELIP_1,CKV_KELIP_2,CKV_KELIP_3,CKV2_KELIP_4,CKV_KELIP_5"
 
 
 def as_json(run, what):
@@ -115,7 +115,8 @@ def load(name):
 # ---------- ranking and reports ----------
 
 def ranked(problems):
-    """Most urgent first: who can use it, then how much they get. Ties keep the order of the file."""
+    """Most urgent first: who can use it, then how much they get. Ties keep the order of the file,
+    where the one that happened more often in the real cases comes first."""
     return sorted(problems, key=lambda p: (-p["reach"], -p["damage"]))
 
 
@@ -141,7 +142,7 @@ def table(rows, result):
             *(f"| {label} | {result['before'][key]} | {result['after'][key]} |" for label, key in rows), ""]
 
 
-def write_reports(scans, data, practice, access, nokey):
+def write_reports(scans, data, practice, access, nokey, cases):
     before = [f for f in scans["before"]["findings"] if f["result"] == "FAILED"]
     accepted = [f for f in scans["after"]["findings"] if f["result"] == "SKIPPED"]
     second = {v: scans[v]["second"]["findings"] for v in VERSIONS}
@@ -172,11 +173,14 @@ def write_reports(scans, data, practice, access, nokey):
             "## Does AWS agree with this order?", "",
             "Mostly. AWS gives its own checks a severity in "
             "[Security Hub](https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-controls-reference.html). "
-            "The first four are Critical or High there too. AWS judges each mistake alone, and does not know this company. "
+            "Four of the first five are Critical or High there too. AWS judges each mistake alone, and does not know this company. "
             "That explains the differences:", ""]
     out += [f"- **{p['title']}:** {p['differs']}" for p in problems if p.get("differs")] + [""]
     for n, p in enumerate(problems, 1):
         out += [f"## {n}. {p['title']}", "", f"- **Why here:** {p['why']}", f"- **Repair:** {p['fix']}"]
+        seen = [c["name"] for c in cases if p["id"] in c["doors"]]
+        if seen:
+            out.append(f"- **Seen in Singapore:** {', '.join(seen)}. See the [real cases](4-real-cases.md).")
         if p.get("by_hand"):
             out.append(f"- **What was missed:** {p['by_hand']}")
         for name, hits in (("Checkov", groups.get(p["id"], [])), ("Trivy", others.get(p["id"], []))):
@@ -212,8 +216,12 @@ def write_reports(scans, data, practice, access, nokey):
             "is private. Otherwise the test stops, because a refusal would prove nothing.",
             "- **Changes by hand:** an open port, extra rights for the server, and a public bucket. "
             "Terraform only notices changes to parts that it manages. A whole new bucket made by hand stays unseen.",
-            "- **The alarms:** they got made-up events. The first rang for stopping the audit trail, and stayed quiet for a "
-            "harmless change. Then it was switched off, and the second reported that. Sending the mails was not tried.", "",
+            "- **The key in the code:** it was taken from the start script of the server and used from another computer.",
+            "- **The stolen key:** it was refused, because it only works on the private road to the storage. LocalStack has no "
+            "such road. So the server was then tried with a copy of its rights without that one condition.",
+            "- **The alarms:** they got made-up events. The first rang for stopping the audit trail, for two risky logins and "
+            "for a serious report, and stayed quiet for harmless ones. Then it was switched off, and the second reported that. "
+            "Sending the mails was not tried, and neither was GuardDuty itself, because LocalStack does not have it.", "",
             "## Building and deleting", "",
             "Both versions were built and deleted on [Moto](https://github.com/getmoto/moto), "
             "a program that pretends to be AWS on your own computer.", ""]
@@ -237,7 +245,51 @@ def write_reports(scans, data, practice, access, nokey):
                    f"{data['second_accepted'][f['check']]} |")
     out += ["", "## What an attacker could still try", "", *(f"- {line}" for line in data["still_possible"]), ""]
     pages["3-what-is-left.md"] = "\n".join(out)
+    pages["4-real-cases.md"] = "\n".join(real_cases(problems, cases))
+    pages["../docs/doors.js"] = doors_for_the_page(problems, cases)
     return pages
+
+
+def doors_for_the_page(problems, cases):
+    """The same texts for the interactive page in docs/, in the same order."""
+    doors = [{"id": p["id"], "short": p["short"], "title": p["title"], "damage": p["damage"], "why": p["why"], "fix": p["fix"],
+              "before": p["code_before"], "after": p["code_after"],
+              "cases": [{k: c[k] for k in ("name", "what", "source")} for c in cases if p["id"] in c["doors"]]}
+             for p in problems]
+    return "// Written by cloud.py report. Change problems.json or cases.json instead.\nconst DOORS = " + as_text(doors)[:-1] + ";\n"
+
+
+def real_cases(problems, cases):
+    """What went wrong at real companies, and which of the ten mistakes it was."""
+    number = {p["id"]: n for n, p in enumerate(problems, 1)}
+    title = {p["id"]: p["title"] for p in problems}
+    times = {p["id"]: sum(p["id"] in c["doors"] for c in cases) for p in problems}
+    out = ["# Real cases in Singapore", "",
+           f"Kelip Lighting is made up, but its mistakes are not. These {len(cases)} companies lost or exposed customer data "
+           "in a cloud. Everything in this table comes from the decisions of the PDPC, the privacy office of Singapore.", "",
+           "| Company | What went wrong | Same mistake here | People affected | Decided |", "|---|---|---|---|---|"]
+    for c in sorted(cases, key=lambda c: (min(number[d] for d in c["doors"]), -c["people"])):
+        same = ", ".join(f"[{number[d]}](1-what-to-fix-first.md)" for d in sorted(c["doors"], key=number.get))
+        out.append(f"| **{c['name']}**, {c['kind']} | {c['what']} | {same} | {c['people']:,} | [{c['decided']}]({c['source']}) |")
+    out += ["", "## How often", "", "| | Mistake | Cases |", "|---|---|---|",
+            *(f"| {number[i]} | {title[i]} | {n} |" for i, n in times.items() if n), "",
+            "The other mistakes don't show up as a cause. They decide how bad it gets, and how soon someone notices.", "",
+            "## What this changed in the project", "",
+            f"- **A new number 2.** A key in the code caused {times['key-in-code']} of the {len(cases)} cases. The first version "
+            "of this project did not have that mistake at all.",
+            "- **A stolen key is useless elsewhere.** Those attackers used the keys from outside. Here a key only works on "
+            "the private road to the storage.",
+            "- **Someone looks for strange behaviour.** RedMart, Crawfort and People Central have one thing in common: "
+            "their data was offered for sale. Now GuardDuty looks for unusual downloads while they happen.",
+            "- **Risky logins send a message:** the main login of the account, and every login without a second step.",
+            "- **Old invoices are deleted** after seven years. What is gone can't be stolen.", "",
+            "## What it does not cover", "",
+            "- **Most attacks are of another kind.** One [list of 83 cases in Singapore](https://www.sgai.sg/en/blog/singapore-data-breaches-2026-how-they-happened) "
+            "gives the cause of 55. Ransomware leads with 17, then a supplier that was attacked with 12, and stolen or weak "
+            "passwords with 10. Open cloud storage is there once. That list is not official, and was read on 27 December 2026.",
+            "- **Many causes are not known yet.** The attacks of late 2026 are still being investigated, so they are not in the table.",
+            "- **The table is not complete.** It holds the decisions that were found and that name a mistake in a cloud.", ""]
+    return out
 
 
 # ---------- the pretend cloud ----------
@@ -386,7 +438,7 @@ def main():
         if command == "check" and scan_both() != saved:
             sys.exit("The code and the saved scans do not match. Run: python cloud.py scan")
         pages = write_reports(saved, load("problems.json"), load("scans/practice.json"),
-                              load("scans/access.json"), load("scans/nokey.json"))
+                              load("scans/access.json"), load("scans/nokey.json"), load("cases.json"))
         for name, text in pages.items():
             path = ROOT / "results" / name
             if command == "report":
