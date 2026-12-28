@@ -4,7 +4,7 @@
 |---|---|---|
 | Problems Checkov reports | 32 | 0 |
 | Exceptions with a written reason | 0 | 20 |
-| Checks passed in Checkov | 44 | 143 |
+| Checks passed in Checkov | 44 | 162 |
 | Problems Trivy reports | 14 | 14, all decided before |
 | Own rules broken | 4 | 0 |
 | Mistakes both scanners missed | 3 | 0 |
@@ -46,7 +46,7 @@ Both versions were built on [LocalStack](https://www.localstack.cloud), a stand-
 - **Changes by hand:** an open port, extra rights for the server, and a public bucket. Terraform only notices changes to parts that it manages. A whole new bucket made by hand stays unseen.
 - **The key in the code:** it was taken from the start script of the server and used from another computer.
 - **The stolen key:** it was refused, because it only works on the private road to the storage. LocalStack has no such road. So the server was then tried with a copy of its rights without that one condition.
-- **The alarms:** they got made-up events. The first rang for stopping the audit trail, for two risky logins and for a serious report, and stayed quiet for harmless ones. Then it was switched off, and the second reported that. Sending the mails was not tried, and neither was GuardDuty itself, because LocalStack does not have it.
+- **The alarms:** they got made-up events. The first rang for stopping the audit trail, for two risky logins and for a serious report, and stayed quiet for harmless ones. Then it was switched off, and the second reported that. After that, the second lost its right to send, and the first reported it. LocalStack doesn't say which account is asking, so the alarms used a copy of their rights without that condition. Sending the mails was not tried, and neither was GuardDuty itself, because LocalStack does not have it.
 
 ## Building and deleting
 
@@ -54,7 +54,7 @@ Both versions were built and deleted on [Moto](https://github.com/getmoto/moto),
 
 | | Before | After |
 |---|---|---|
-| Parts that were built | 19 | 78 |
+| Parts that were built | 19 | 82 |
 | Does a second look find nothing to change? | yes | yes |
 | Parts left after deleting | 0 | 0 |
 | Is an invoice safe from deleting by accident? | yes | yes |

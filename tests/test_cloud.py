@@ -36,6 +36,9 @@ MISTAKES = [
     ("alarms.tf", "length(each.value.others) == 0", "false", "stay quiet"),
     ("watch.tf", '"ENABLED"', '"DISABLED"', "strange downloads"),
     ("alarms.tf", 'type = ["Root"]', 'type = ["Nobody"]', "risky logins"),
+    ("alarms.tf", '"DeleteRolePolicy", ', "", "set off the other alarm"),
+    ("alarms.tf", 'us-east-1:${var.account_id}:${each.key}"', '*"', "its own right to send"),
+    ("logging.tf", '"AWSLogDeliveryWrite"', '"NetworkLogWrites"', "replace the whole policy"),
     ("storage.tf", "days = 7 * 365 + 2", "days = 90", "tax office"),
     ("main.tf", """invoices and logs included."
   type        = bool

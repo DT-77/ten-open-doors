@@ -210,7 +210,13 @@ def listen(stack, topic):
 
 def ring(stack):
     """Send events the way AWS would: harmless ones, dangerous ones, strange ones, and one about a silenced alarm."""
-    events = stack.client("events")
+    events, iam = stack.client("events"), stack.client("iam")
+    # LocalStack doesn't say which account is asking, so it refuses the right one too. The roles get a copy without that condition.
+    for role in ("kelip-alarm-sends", "kelip-guard-sends"):
+        trust = iam.get_role(RoleName=role)["Role"]["AssumeRolePolicyDocument"]
+        for statement in trust["Statement"]:
+            del statement["Condition"]
+        iam.update_assume_role_policy(RoleName=role, PolicyDocument=json.dumps(trust))
     alarm, guard = listen(stack, "kelip-alarm"), listen(stack, "kelip-guard")
 
     def send(kind, *details):
@@ -235,8 +241,16 @@ def ring(stack):
     happens("DisableRule")
     if alarm():
         sys.exit("The alarm still rings after it was switched off, so this test proves nothing.")
+    guarded = guard() == {"DisableRule"}
+    # Now the other way: the guard loses its right to send, and the alarm must report it.
+    events.enable_rule(Name="kelip-alarm")
+    iam.delete_role_policy(RoleName="kelip-guard-sends", PolicyName="send")
+    happens("DeleteRolePolicy")
+    guarded = guarded and alarm() == {"DeleteRolePolicy"}
+    if guard():
+        sys.exit("The guard still sends without the right to send, so this test proves nothing.")
     return {"alarm": "yes" if "StopLogging" in first else "no", "strange": "yes" if strange <= first else "no",
-            "guard": "yes" if guard() == {"DisableRule"} else "no"}
+            "guard": "yes" if guarded else "no"}
 
 
 def try_version(version):

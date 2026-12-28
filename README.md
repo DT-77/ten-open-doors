@@ -39,7 +39,7 @@ Eight decisions of the PDPC, the privacy office of Singapore, are about mistakes
 - **Tried with a key:** a stranger, the web server and the owner, on LocalStack. It is a stand-in for AWS that checks access rules. The key in the code, a stolen key, an overwritten invoice, the locked audit trail, both alarms and changes by hand were tried there too.
 - **Built and deleted:** both versions, on Moto, a simpler stand-in.
 - **Website:** its [setup script](after/website/setup.sh) ran in a container with Amazon Linux and gave an encrypted page. It never ran behind the load balancer.
-- **Not tested:** a real cloud, and GuardDuty, which none of the stand-ins can really do. It is not proven that the private road, the servers, the certificate, remote login, the weekly updates, the mails or the logs work in a real AWS account. The AWS documents that were read don't say whether the audit trail can write to a locked bucket, so check that first.
+- **Not tested:** a real cloud, and GuardDuty, which none of the stand-ins can really do. It is not proven that the private road, the servers, the certificate, remote login, the weekly updates, the mails or the logs work in a real AWS account. AWS itself [recommends a locked bucket](https://docs.aws.amazon.com/prescriptive-guidance/latest/security-reference-architecture/log-archive.html) for the audit trail, but here it was never tried, so check that first.
 
 ## What is in the repaired setup
 
@@ -69,9 +69,10 @@ The first question counts more. When two are equal, the one that happened more o
 - **Two scanners see more than one.** Checkov passes a rule that lets all traffic out, and Trivy reports it. Trivy says nothing about a server that may do everything, and Checkov does.
 - **No scanner sees what isn't there.** Both check an audit trail that exists, but don't say that one is missing. They also don't mention the key in the start script.
 - **Order matters.** With only four repairs, there is one choice that keeps strangers away from the invoices and everyone out of the account. It is the top four of the list. A [test](tests/attack.test.js) tries all 210 choices.
-- **So the gaps need their own rules.** Five [rules for Checkov](checks/kelip.py) look at every part, also at parts added later. [Terraform tests](after/tests/rules.tftest.hcl) check what must keep working. To test the tests, twenty-one mistakes are put back and five bad parts are added, and each one is noticed.
+- **So the gaps need their own rules.** Five [rules for Checkov](checks/kelip.py) look at every part, also at parts added later. [Terraform tests](after/tests/rules.tftest.hcl) check what must keep working. To test the tests, twenty-four mistakes are put back and five bad parts are added, and each one is noticed.
 - **A stand-in can fool you.** Moto refused the stranger, but only because it refuses everyone. LocalStack let in anyone without a key, even to a private bucket. So the tests first check that a refusal means something.
 - **Only trying it out shows some mistakes.** After one change, the second alarm never rang again. Both scanners and the Terraform tests were happy. The attack test on LocalStack found it.
+- **Some mistakes only show in the documentation.** AWS may [replace the rules of a log bucket](https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-s3-permissions.html) when a network log starts. No scanner and no stand-in said so. Now the rules are the ones from AWS, word for word, and a test keeps them that way.
 - **Zero problems is a choice.** Twenty warnings are switched off, because the repair costs more than it helps such a small company. Each one has its reason next to the code.
 
 ## Try it

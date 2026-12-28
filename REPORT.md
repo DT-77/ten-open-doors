@@ -56,7 +56,7 @@ All twenty are in [what is left](results/3-what-is-left.md), with what an attack
 ## What we don't know yet
 
 - The setup was scanned and tried on stand-ins for AWS on our own computer. It has not run in a real AWS account.
-- We still have to see that the audit trail can write to the locked storage. The AWS documents we read don't say so.
+- We still have to see that the audit trail can write to the locked storage. AWS [recommends it](https://docs.aws.amazon.com/prescriptive-guidance/latest/security-reference-architecture/log-archive.html), but we haven't tried it.
 - Changes by hand are only noticed when someone runs the check, and only for parts that are in the plan.
 
 ## Next steps

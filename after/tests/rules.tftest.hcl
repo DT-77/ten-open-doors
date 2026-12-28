@@ -105,6 +105,26 @@ run "logs" {
     condition     = alltrue([for name, rule in aws_cloudwatch_event_rule.alarm : length(try(jsondecode(rule.event_pattern)["$or"], [1, 2])) >= 2])
     error_message = "A choice between only one thing matches nothing, so the alarm would stay quiet."
   }
+
+  assert {
+    condition     = alltrue([for name, rule in aws_cloudwatch_event_rule.alarm : length(rule.event_pattern) <= 2048])
+    error_message = "AWS refuses an alarm with a pattern of more than 2,048 characters."
+  }
+
+  assert {
+    condition     = alltrue([for name, role in aws_iam_role_policy.send : jsondecode(role.policy).Statement[0].Action == "sns:Publish" && toset(jsondecode(role.policy).Statement[0].Resource) == toset(["arn:aws:sns:ap-southeast-1:123456789012:${name}", "arn:aws:sns:us-east-1:123456789012:${name}"])]) && length(aws_iam_role_policy.send) == 2
+    error_message = "Each alarm needs its own right to send, and only to its own two topics."
+  }
+
+  assert {
+    condition     = alltrue([for name, rule in aws_cloudwatch_event_rule.alarm : strcontains(rule.event_pattern, "\"DeleteRolePolicy\"")])
+    error_message = "Taking away the right to send must set off the other alarm."
+  }
+
+  assert {
+    condition     = length(setintersection(["AWSLogDeliveryAclCheck", "AWSLogDeliveryWrite"], [for s in jsondecode(aws_s3_bucket_policy.logs.policy).Statement : s.Sid])) == 2
+    error_message = "Without the two statements from AWS, the network log may replace the whole policy."
+  }
 }
 
 run "watching" {

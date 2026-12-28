@@ -1,6 +1,6 @@
 {
  "scanner": "Checkov 3.4.15",
- "passed": 143,
+ "passed": 162,
  "findings": [
   {
    "check": "CKV_AWS_290",
@@ -165,7 +165,7 @@
  ],
  "own": {
   "scanner": "Checkov 3.4.15",
-  "passed": 11,
+  "passed": 12,
   "findings": []
  },
  "second": {

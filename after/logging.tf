@@ -186,24 +186,32 @@ resource "aws_s3_bucket_policy" "logs" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
+      # These two are word for word the ones from AWS, names included. If they are missing or different, AWS may put its own
+      # policy here when the network log starts. That replaces everything else in this list, also the rule for the website log.
       {
-        Sid       = "NetworkLogLooksFirst"
+        Sid       = "AWSLogDeliveryAclCheck"
         Effect    = "Allow"
         Principal = { Service = "delivery.logs.amazonaws.com" }
-        Action    = ["s3:GetBucketAcl", "s3:ListBucket"]
+        Action    = "s3:GetBucketAcl"
         Resource  = "arn:aws:s3:::${local.logs}"
-        Condition = { StringEquals = { "aws:SourceAccount" = var.account_id } }
+        Condition = {
+          StringEquals = { "aws:SourceAccount" = var.account_id }
+          ArnLike      = { "aws:SourceArn" = "arn:aws:logs:ap-southeast-1:${var.account_id}:*" }
+        }
       },
       {
-        Sid       = "NetworkLogWrites"
+        Sid       = "AWSLogDeliveryWrite"
         Effect    = "Allow"
         Principal = { Service = "delivery.logs.amazonaws.com" }
         Action    = "s3:PutObject"
         Resource  = "arn:aws:s3:::${local.logs}/AWSLogs/${var.account_id}/*"
-        Condition = { StringEquals = {
-          "aws:SourceAccount" = var.account_id
-          "s3:x-amz-acl"      = "bucket-owner-full-control"
-        } }
+        Condition = {
+          StringEquals = {
+            "aws:SourceAccount" = var.account_id
+            "s3:x-amz-acl"      = "bucket-owner-full-control"
+          }
+          ArnLike = { "aws:SourceArn" = "arn:aws:logs:ap-southeast-1:${var.account_id}:*" }
+        }
       },
       {
         Sid       = "WebsiteLogWrites"

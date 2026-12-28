@@ -60,8 +60,11 @@ def as_json(run, what):
 
 
 def checkov(folder, *extra):
+    python = python_with("scan")
+    if subprocess.run([python, "-c", "import checkov"], capture_output=True).returncode:
+        sys.exit("Checkov is missing. See 'Try it' in the README.")
     raw = as_json(subprocess.run(
-        [python_with("scan"), "-m", "checkov.main", "-d", str(folder), "--framework", "terraform",
+        [python, "-m", "checkov.main", "-d", str(folder), "--framework", "terraform",
          "--output", "json", "--compact", "--skip-download", *extra],
         cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
         env={**os.environ, "PYTHONUTF8": "1"}), f"Checkov on {folder}")
@@ -221,6 +224,8 @@ def write_reports(scans, data, practice, access, nokey, cases):
             "such road. So the server was then tried with a copy of its rights without that one condition.",
             "- **The alarms:** they got made-up events. The first rang for stopping the audit trail, for two risky logins and "
             "for a serious report, and stayed quiet for harmless ones. Then it was switched off, and the second reported that. "
+            "After that, the second lost its right to send, and the first reported it. "
+            "LocalStack doesn't say which account is asking, so the alarms used a copy of their rights without that condition. "
             "Sending the mails was not tried, and neither was GuardDuty itself, because LocalStack does not have it.", "",
             "## Building and deleting", "",
             "Both versions were built and deleted on [Moto](https://github.com/getmoto/moto), "

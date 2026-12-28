@@ -16,6 +16,7 @@ locals {
     "DeleteTopic", "Unsubscribe", "SetTopicAttributes", "SetSubscriptionAttributes",
     "DeleteAlarms", "DisableAlarmActions",
     "DeleteDetector", "UpdateDetector", "CreateFilter",
+    "DeleteRole", "DeleteRolePolicy", "PutRolePolicy", "UpdateAssumeRolePolicy",
   ]
 
   # Not a change, but still worth a message.
@@ -36,7 +37,7 @@ locals {
       region = pair[1]
       calls = {
         "detail-type" = ["AWS API Call via CloudTrail"]
-        detail        = { eventName = concat(pair[0] == "alarm" ? local.dangerous : [], local.switching_off_alarms) }
+        detail        = { eventName = distinct(concat(pair[0] == "alarm" ? local.dangerous : [], local.switching_off_alarms)) }
       }
       others = [for sign in local.strange : sign if pair[0] == "alarm"]
     }
@@ -58,9 +59,9 @@ resource "aws_sns_topic_policy" "alarm" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Sid       = "OnlyTheAlarmsOfThisAccount"
+      Sid       = "TheWebsiteAlarmOfThisAccount"
       Effect    = "Allow"
-      Principal = { Service = ["events.amazonaws.com", "cloudwatch.amazonaws.com"] }
+      Principal = { Service = "cloudwatch.amazonaws.com" }
       Action    = "sns:Publish"
       Resource  = aws_sns_topic.alarm[each.key].arn
       Condition = { StringEquals = { "aws:SourceAccount" = var.account_id } }
@@ -88,10 +89,48 @@ resource "aws_cloudwatch_event_rule" "alarm" {
 }
 
 resource "aws_cloudwatch_event_target" "alarm" {
-  for_each = local.alarms
-  region   = each.value.region
-  rule     = aws_cloudwatch_event_rule.alarm[each.key].name
-  arn      = aws_sns_topic.alarm[each.key].arn
+  for_each   = local.alarms
+  region     = each.value.region
+  rule       = aws_cloudwatch_event_rule.alarm[each.key].name
+  arn        = aws_sns_topic.alarm[each.key].arn
+  role_arn   = aws_iam_role.send[each.value.name].arn
+  depends_on = [aws_iam_role_policy.send]
+}
+
+# The right to send the messages. Amazon's own pages disagree about whether a topic may ask here which account is calling,
+# and a wrong guess means that no mail ever arrives. With a role, that question doesn't come up.
+# Each alarm has its own role, so breaking one doesn't silence the other.
+resource "aws_iam_role" "send" {
+  for_each = toset(["kelip-alarm", "kelip-guard"])
+  name     = "${each.key}-sends"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "events.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+      Condition = {
+        StringEquals = { "aws:SourceAccount" = var.account_id }
+        ArnLike      = { "aws:SourceArn" = "arn:aws:events:*:${var.account_id}:rule/${each.key}" }
+      }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "send" {
+  for_each = aws_iam_role.send
+  name     = "send"
+  role     = each.value.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = "sns:Publish"
+      Resource = ["arn:aws:sns:ap-southeast-1:${var.account_id}:${each.key}", "arn:aws:sns:us-east-1:${var.account_id}:${each.key}"]
+    }]
+  })
 }
 
 resource "aws_cloudwatch_metric_alarm" "website" {
